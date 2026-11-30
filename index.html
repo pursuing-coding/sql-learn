@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="SQL 从零到精通学习实验室。通过 32 节 SQLite 练习系统掌握查询、函数、联表、CTE、窗口函数、增删改查、建表约束、事务与索引优化。">
+  <title>SQL 基础 · 查询实验室</title>
+  <meta name="theme-color" id="theme-color" content="#ffffff">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <script>try { if (localStorage.getItem("pursuing-coding.sql-basics.v1.theme") === "dark") { document.documentElement.dataset.theme = "dark"; document.getElementById("theme-color").content = "#161618"; } if (localStorage.getItem("pursuing-coding.sql-basics.v1.rail") === "collapsed") { document.documentElement.dataset.rail = "collapsed"; } } catch {}</script>
+  <link rel="stylesheet" href="./course.css?v=29f1bf98e5b8">
+  <link rel="stylesheet" href="./sql-editor.css?v=29f1bf98e5b8">
+  <script defer src="./data.js?v=29f1bf98e5b8"></script>
+  <script defer src="./lessons.js?v=29f1bf98e5b8"></script>
+  <script defer src="./sql-kit.js?v=29f1bf98e5b8"></script>
+  <script defer src="./sql-editor.js?v=29f1bf98e5b8"></script>
+  <script defer src="./course.js?v=29f1bf98e5b8"></script>
+</head>
+<body>
+  <a class="skip" href="#editor">跳到查询编辑器</a>
+  <div class="training-app">
+    <header class="app-header">
+      <div class="brand">
+        <button type="button" id="rail-toggle" class="icon-button rail-toggle" aria-label="收起课程目录" title="收起课程目录" aria-expanded="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><rect class="rail-pane-fill" x="4" y="5" width="5" height="14" rx="1" fill="currentColor" stroke="none"/><path d="M9 4v16"/></svg>
+        </button>
+        <svg class="brand-mark" aria-hidden="true" viewBox="0 0 32 32" fill="none"><rect x="2" y="3" width="28" height="26" rx="6" stroke="currentColor" stroke-width="2"/><path d="M3 11h26M12 12v16M3 20h26" stroke="currentColor" stroke-width="2"/><path d="M13 12h15v7H13z" fill="currentColor" opacity=".2"/></svg>
+        <strong>sql-learn</strong><span class="brand-caption">SQL 系统练习</span>
+      </div>
+      <div class="progress-hub"><span><span class="progress-label">已完成 </span><b id="progress"></b></span><progress id="progress-bar" value="0" max="32" aria-label="已通过课节"></progress></div>
+      <div class="header-actions"><button type="button" id="cheatsheet-toggle" class="header-pill" aria-haspopup="dialog" aria-controls="cheatsheet-modal">语法速查</button><button type="button" id="theme" class="icon-button" aria-label="切换深色模式" title="切换深色模式"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 14a8.4 8.4 0 0 1-10-10 8.7 8.7 0 1 0 10 10Z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></button><div class="more-menu"><button type="button" id="more-toggle" class="icon-button" aria-label="更多工具" title="更多工具" aria-haspopup="menu" aria-expanded="false" aria-controls="more-popover"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button><div id="more-popover" class="menu-popover" role="menu" hidden><button type="button" id="download-sql" class="menu-item" role="menuitem">导出当前 SQL (.sql)</button><button type="button" id="download-kit" class="menu-item" role="menuitem">下载本机实战包 (.zip)</button><hr class="menu-sep"><button type="button" id="reset-progress" class="menu-item danger" role="menuitem">重置学习进度</button></div></div></div>
+    </header>
+    <noscript>请启用 JavaScript，以便加载课程并运行 SQLite。</noscript>
+    <main class="lesson-layout">
+      <nav class="course-rail" aria-label="课程目录">
+        <h2>课程目录</h2>
+        <div id="chapters"></div>
+      </nav>
+      <div class="workspace">
+        <div class="learn-pane" id="learn-pane">
+          <header class="lesson-intro">
+            <div class="lesson-nav">
+              <span id="lesson-index" class="lesson-index">第 <span id="lesson-number"></span> 课</span>
+              <span id="lesson-name"></span>
+              <span id="title"></span>
+              <label class="course-picker"><select id="lesson-select" aria-label="课程目录"></select></label>
+              <div class="lesson-stepper" aria-label="课节切换">
+                <a id="prev-lesson" class="step-link" hidden>上一课</a>
+                <a id="next-lesson" class="step-link" hidden>下一课</a>
+              </div>
+            </div>
+            <h1 id="assignment-title" tabindex="-1"></h1>
+            <p id="task"></p>
+          </header>
+          <aside class="lesson-guide" aria-label="本课讲解">
+            <details id="worked-example" open>
+              <summary>讲解与示例</summary>
+              <p id="concept"></p>
+              <pre id="example"><code></code></pre>
+              <button id="run-example" type="button">对照两种写法</button>
+            </details>
+            <section id="pitfall" class="callout-pitfall" aria-label="常见误区">
+              <h3 class="callout-title">常见误区</h3>
+              <p></p>
+            </section>
+            <details id="prediction" class="prediction" hidden>
+              <summary id="prediction-q"></summary>
+              <p id="prediction-a"></p>
+            </details>
+            <details id="dialect" hidden><summary>方言差异（MySQL / PostgreSQL）</summary><p></p></details>
+            <section id="playground-guide" class="playground-guide" aria-label="演练场指南" hidden>
+              <p class="pg-intro">点击模板一键填入，或按 <kbd>⇧⌥F</kbd>（Windows/Linux <kbd>Ctrl⇧F</kbd>）格式化你的 SQL；每次执行独立沙箱隔离，不影响课程记录。</p>
+              <div class="pg-templates" aria-label="常用探索模板">
+                <button type="button" class="pg-tpl-btn" data-pg-template="join">三表选课成绩单</button>
+                <button type="button" class="pg-tpl-btn" data-pg-template="window">各班前两名排名</button>
+                <button type="button" class="pg-tpl-btn" data-pg-template="index">建索引看执行计划</button>
+              </div>
+              <div id="pg-schema-list" class="pg-schema-list"></div>
+            </section>
+          </aside>
+          <section id="data-reference" class="input-panel" aria-label="练习数据">
+            <div class="panel-toolbar">
+              <h2 class="data-title">输入数据</h2>
+              <span id="source-size" class="meta"></span>
+              <select id="source-name" aria-label="选择数据表"></select>
+            </div>
+            <div id="source-tabs" class="source-tabs" role="tablist" aria-label="本课数据表"></div>
+            <div id="source-table" class="table-viewport"></div>
+            <p id="schema-key" class="schema-key"></p>
+          </section>
+        </div>
+        <div class="practice-pane" id="practice-pane">
+          <section class="editor-panel" aria-labelledby="editor-label">
+            <div class="editor-heading">
+              <div class="editor-title-group">
+                <h2 id="editor-label"><label for="editor">查询编辑器</label></h2>
+                <span id="mode-badge" class="mode-badge" hidden></span>
+              </div>
+              <div class="editor-tools">
+                <select id="sample-set" aria-label="选择输入数据组">
+                  <option value="first">第一组数据</option><option value="second">第二组数据</option>
+                </select>
+                <button type="button" id="focus" aria-label="专注" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3h5v5M17 3l-6 6M8 17H3v-5m0 5 6-6"/></svg><span>专注</span></button>
+              </div>
+            </div>
+            <details id="focus-task" class="focus-task">
+              <summary>本课任务</summary>
+              <p id="focus-task-text"></p>
+            </details>
+            <div class="code-page"><textarea id="editor" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" wrap="off" aria-describedby="task start-note"></textarea></div>
+            <div class="query-actions">
+              <button id="run" class="primary" type="button" aria-keyshortcuts="Control+Enter Meta+Enter"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 2 9 6-9 6z" fill="currentColor"/></svg><span>运行查询</span><kbd class="shortcut" id="run-shortcut" aria-hidden="true"></kbd></button>
+              <button id="check" type="button" title="在两组数据上核对答案" aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter"><svg class="icon-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.5 6.4 11.7 12.8 4.8"/></svg><svg class="icon-plan" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.3 3.3"/></svg><span>检查答案</span><kbd class="shortcut" id="check-shortcut" aria-hidden="true"></kbd></button>
+              <button id="stop" type="button" hidden>停止</button>
+              <div class="action-links">
+                <button id="reset" class="text-action" type="button">重置代码</button>
+                <button id="hint-toggle" class="text-action" type="button" aria-controls="hint" aria-expanded="false">看提示</button>
+              </div>
+            </div>
+            <div id="hint" hidden><p id="start-note"></p><p id="lesson-hint"></p></div>
+          </section>
+          <section tabindex="-1" id="results" class="output-panel" aria-labelledby="result-heading">
+            <h2 id="result-heading" class="sr-only"><span>查询结果</span></h2>
+            <div class="panel-toolbar">
+              <div class="segmented" role="tablist" aria-label="结果视图">
+                <button type="button" id="tab-result" class="seg-btn" role="tab" aria-selected="true" aria-controls="pane-result">查询结果</button>
+                <button type="button" id="tab-target" class="seg-btn" role="tab" aria-selected="false" aria-controls="pane-target">预期输出</button>
+                <button type="button" id="tab-example" class="seg-btn" role="tab" aria-selected="false" aria-controls="pane-example" hidden>示例对照</button>
+              </div>
+              <div class="toolbar-meta">
+                <span id="result-size" class="meta"></span>
+                <span id="result-group" class="meta"></span>
+              </div>
+            </div>
+            <div class="result-body">
+              <div id="pane-result" role="tabpanel" aria-labelledby="tab-result">
+                <div class="result-summary">
+                  <p id="status" role="status"></p>
+                  <div class="summary-actions">
+                    <button type="button" id="locate-error" class="inline-jump error-jump" hidden></button>
+                    <button type="button" id="compare-jump" class="inline-jump" hidden>对照预期输出 →</button>
+                    <a id="next" hidden></a>
+                  </div>
+                </div>
+                <p id="changed-note" role="status" hidden>SQL 已修改，重新运行或检查可更新结果。</p>
+                <p id="completion" role="status"></p>
+                <div id="result-empty" class="result-empty" hidden>
+                  <p id="empty-hint"></p>
+                  <p id="empty-shape" class="meta"></p>
+                </div>
+                <div id="output"></div>
+                <div id="plan-box" hidden>
+                  <h3 class="plan-title">执行计划（EXPLAIN QUERY PLAN）</h3>
+                  <div id="plan-output"></div>
+                </div>
+                <details id="solution" hidden>
+                  <summary>参考写法</summary>
+                  <div class="solution-actions">
+                    <button type="button" id="apply-solution" class="inline-jump">填入编辑器</button>
+                    <button type="button" id="copy-solution" class="inline-jump">复制 SQL</button>
+                  </div>
+                  <pre><code></code></pre>
+                </details>
+              </div>
+              <div id="pane-target" role="tabpanel" aria-labelledby="tab-target" hidden>
+                <p id="target-note" class="meta"></p>
+                <div id="target-output"></div>
+              </div>
+              <div id="pane-example" role="tabpanel" aria-labelledby="tab-example" hidden>
+                <div id="example-pair" hidden>
+                  <div class="variant-choices segmented" role="group" aria-label="对照示例的两种写法">
+                    <button type="button" id="variant-before" class="seg-btn" aria-pressed="false"></button>
+                    <button type="button" id="variant-after" class="seg-btn" aria-pressed="true"></button>
+                  </div>
+                  <pre><code id="variant-sql"></code></pre>
+                </div>
+                <p id="example-status" class="example-note" role="status"></p>
+                <div id="example-output"></div>
+                <div id="example-plan-box" hidden>
+                  <h3 class="plan-title">执行计划（EXPLAIN QUERY PLAN）</h3>
+                  <div id="example-plan-output"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+          <p id="storage-status" role="status"></p>
+        </div>
+      </div>
+    </main>
+    <dialog id="cheatsheet-modal" class="modal-dialog" aria-labelledby="cheatsheet-title">
+      <div class="modal-card">
+        <header class="modal-head">
+          <div>
+            <h2 id="cheatsheet-title">SQL 语法与执行顺序速查</h2>
+            <p class="modal-sub">先理解子句执行顺序，再查对应写法（SQLite 3.54 通用核心）</p>
+          </div>
+          <button type="button" id="cheatsheet-close" class="icon-button" aria-label="关闭速查" title="关闭 (Esc)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <div class="modal-body" tabindex="-1">
+          <section class="cheat-section" aria-labelledby="exec-order-title">
+            <h3 id="exec-order-title">逻辑执行顺序（为什么 SELECT 里的别名不能在 WHERE 里用）</h3>
+            <ol class="exec-pipeline">
+              <li><span>1</span><code>FROM / JOIN</code><small>定位并关联表，ON 在此时生效</small></li>
+              <li><span>2</span><code>WHERE</code><small>过滤行；NULL 须用 IS NULL</small></li>
+              <li><span>3</span><code>GROUP BY</code><small>按分组键折叠，NULL 自成一组</small></li>
+              <li><span>4</span><code>HAVING</code><small>过滤分组结果</small></li>
+              <li><span>5</span><code>SELECT</code><small>计算列与别名，窗口函数在此生成</small></li>
+              <li><span>6</span><code>DISTINCT</code><small>去除重复行</small></li>
+              <li><span>7</span><code>ORDER BY</code><small>按列或别名排序</small></li>
+              <li><span>8</span><code>LIMIT</code><small>截取前 N 行</small></li>
+            </ol>
+          </section>
+          <section class="cheat-section" aria-labelledby="syntax-ref-title">
+            <h3 id="syntax-ref-title">八大专题高频模板</h3>
+            <div class="cheat-grid">
+              <article class="cheat-card">
+                <h4>1. 基础查询与空值</h4>
+                <pre><code>SELECT DISTINCT col1, col2
+FROM tbl
+WHERE col1 IS NOT NULL
+ORDER BY col2 DESC LIMIT 5;</code></pre>
+                <p>判断空值只能用 <code>IS NULL</code> / <code>IS NOT NULL</code>，不能用 <code>= NULL</code>。</p>
+              </article>
+              <article class="cheat-card">
+                <h4>2. 表达式、兜底与日期</h4>
+                <pre><code>CASE WHEN score &gt;= 90 THEN '优' ELSE '良' END
+COALESCE(score, 0)
+strftime('%Y-%m', exam_date)</code></pre>
+                <p><code>BETWEEN a AND b</code> 含两端边界；<code>LIKE '%词_'</code> 中 <code>%</code> 匹配任意长度。</p>
+              </article>
+              <article class="cheat-card">
+                <h4>3. 统计与分组过滤</h4>
+                <pre><code>SELECT city, COUNT(*) AS n,
+  ROUND(AVG(score), 1) AS avg_s
+FROM students
+GROUP BY city HAVING COUNT(*) &gt;= 2;</code></pre>
+                <p><code>COUNT(*)</code> 计入空值行，<code>COUNT(col)</code> 自动跳过 <code>NULL</code>。</p>
+              </article>
+              <article class="cheat-card">
+                <h4>4. 多表联结与反查陷阱</h4>
+                <pre><code>FROM classes c
+LEFT JOIN students s
+  ON s.class_id = c.id AND s.score &gt;= 80;</code></pre>
+                <p><code>LEFT JOIN</code> 右表条件写在 <code>ON</code> 保留零匹配行；写在 <code>WHERE</code> 会退化成内连接。</p>
+              </article>
+              <article class="cheat-card">
+                <h4>5. 子查询、EXISTS 与集合</h4>
+                <pre><code>WHERE NOT EXISTS (
+  SELECT 1 FROM enrollments e
+  WHERE e.student_id = s.id
+);
+SELECT name FROM students
+UNION ALL SELECT name FROM teachers;</code></pre>
+                <p>反查优先用 <code>NOT EXISTS</code> 防 <code>NULL</code> 陷阱；<code>UNION ALL</code> 保留重复行。</p>
+              </article>
+              <article class="cheat-card">
+                <h4>6. CTE 与窗口函数</h4>
+                <pre><code>WITH ranked AS (
+  SELECT *, ROW_NUMBER() OVER (
+    PARTITION BY class_id ORDER BY score DESC
+  ) AS rn FROM students
+)</code></pre>
+                <p><code>LAG(col) OVER (...)</code> 取上一行；<code>ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</code> 做累计。</p>
+              </article>
+              <article class="cheat-card">
+                <h4>7. 写入、约束与事务</h4>
+                <pre><code>BEGIN;
+UPDATE students SET score = score + 2
+WHERE class_id = 1 AND score IS NOT NULL;
+COMMIT; -- 或 ROLLBACK;</code></pre>
+                <p>先写 <code>WHERE</code> 并核对受影响行；多步写入需成对 <code>BEGIN ... COMMIT</code>。</p>
+              </article>
+              <article class="cheat-card">
+                <h4>8. 索引与执行计划</h4>
+                <pre><code>CREATE INDEX idx_e_sc
+  ON enrollments(student_id, course_id);
+WHERE exam_date &gt;= '2026-04-01'
+  AND exam_date &lt; '2026-05-01';</code></pre>
+                <p>避免对索引列套函数（如 <code>strftime</code>），改用闭开区间命中 <code>SEARCH USING INDEX</code>。</p>
+              </article>
+            </div>
+          </section>
+          <section class="cheat-section" aria-labelledby="shortcuts-ref-title">
+            <h3 id="shortcuts-ref-title">快捷键与高效操作（点击输入表列名可直接插入）</h3>
+            <ul class="shortcut-grid">
+              <li><span>运行全部 / 选中语句</span><span><kbd>⌘/Ctrl</kbd>+<kbd>↵</kbd></span></li>
+              <li><span>检查答案 / 查看计划</span><span><kbd>⇧⌘/Ctrl⇧</kbd>+<kbd>↵</kbd></span></li>
+              <li><span>触发上下文补全</span><span><kbd>Ctrl</kbd>+<kbd>Space</kbd></span></li>
+              <li><span>格式化 SQL 代码</span><span><kbd>⇧⌥F</kbd> / <kbd>Ctrl⇧F</kbd></span></li>
+              <li><span>切换行注释</span><span><kbd>⌘/Ctrl</kbd>+<kbd>/</kbd></span></li>
+              <li><span>缩进 / 反缩进</span><span><kbd>Tab</kbd> / <kbd>⇧Tab</kbd></span></li>
+              <li><span>上下移动代码行</span><span><kbd>Alt</kbd>+<kbd>↑/↓</kbd></span></li>
+              <li><span>切换课节 / 退出专注</span><span><kbd>Alt</kbd>+<kbd>←/→</kbd> · <kbd>Esc</kbd></span></li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </dialog>
+  </div>
+</body>
+</html>

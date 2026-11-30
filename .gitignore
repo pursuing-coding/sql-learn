@@ -1,0 +1,10 @@
+.DS_Store
+*.log
+*.local
+_site/
+node_modules/
+test-results/
+playwright-report/
+.vscode/*
+!.vscode/extensions.json
+.idea/

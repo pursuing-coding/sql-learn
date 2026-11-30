@@ -1,0 +1,16 @@
+{
+  "name": "sql-learn",
+  "version": "1.0.0",
+  "private": true,
+  "description": "32 节从零到精通交互式 SQLite 学习实验室（零构建纯静态应用）",
+  "scripts": {
+    "dev": "python3 -m http.server 49385 --bind 127.0.0.1",
+    "sync-version": "node scripts/sync-version.cjs",
+    "check": "node --check data.js && node --check lessons.js && node --check sql-kit.js && node --check query-worker.js && node --check sql-editor.js && node --check course.js && node --check scripts/sync-version.cjs",
+    "test": "node --test tests/sql-course.test.cjs",
+    "verify": "node scripts/sync-version.cjs --check && npm run check && npm test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
