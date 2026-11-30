@@ -45,7 +45,7 @@ const isMac = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent 
 const playgroundTemplates = {
   join: "SELECT s.name AS 学生, c.title AS 班级, co.name AS 课程, e.grade AS 成绩\nFROM enrollments AS e\nJOIN students AS s ON s.id = e.student_id\nJOIN classes AS c ON c.id = s.class_id\nJOIN courses AS co ON co.id = e.course_id\nORDER BY e.grade DESC, s.id;",
   window: "WITH ranked AS (\n  SELECT c.title AS 班级, s.name AS 姓名, s.score AS 成绩,\n    ROW_NUMBER() OVER (PARTITION BY s.class_id ORDER BY s.score DESC) AS 排名\n  FROM students AS s\n  JOIN classes AS c ON c.id = s.class_id\n  WHERE s.score IS NOT NULL\n)\nSELECT * FROM ranked WHERE 排名 <= 2;",
-  index: "CREATE INDEX idx_e_student_grade ON enrollments(student_id, grade);\n\nSELECT student_id, course_id, grade\nFROM enrollments\nWHERE student_id = 1\nORDER BY grade DESC;"
+  index: "CREATE INDEX idx_e_student_grade\n  ON enrollments(student_id, grade);\n\nSELECT student_id, course_id, grade\nFROM enrollments\nWHERE student_id = 1\nORDER BY grade DESC;"
 };
 const playgroundMode = {
   id: "__playground",
@@ -223,6 +223,20 @@ function sourceData(name, alternate = alternateSource) {
   updateSchemaKey();
 }
 
+function appendSqlTextNodes(nodes, text) {
+  if (!text) return;
+  const sqlTokenRe = /\b(?:IS\s+NOT\s+NULL|IS\s+NULL|SELECT\s+DISTINCT|GROUP\s+BY|ORDER\s+BY|PARTITION\s+BY|LEFT\s+JOIN|INNER\s+JOIN|RIGHT\s+JOIN|FULL\s+OUTER\s+JOIN|UNION\s+ALL|NOT\s+EXISTS|NOT\s+IN|CASE\s+WHEN|WITH\s+RECURSIVE|INSERT\s+INTO|DELETE\s+FROM|CREATE\s+TABLE|CREATE\s+INDEX|EXPLAIN\s+QUERY\s+PLAN|EXPLAIN\s+ANALYZE|SEARCH\s+USING\s+INDEX|USING\s+INDEX|PRIMARY\s+KEY|FOREIGN\s+KEY|NOT\s+NULL|NULLS\s+LAST|START\s+TRANSACTION|ON\s+CONFLICT\s+DO\s+UPDATE|ON\s+DUPLICATE\s+KEY\s+UPDATE)\b|[a-zA-Z_][a-zA-Z_0-9]*\((?:[^()]+|\([^()]*\))*\)|[a-zA-Z_][a-zA-Z_0-9]*(?:-[a-zA-Z_0-9]+|\.[a-zA-Z_][a-zA-Z_0-9]*)?/g;
+  let last = 0;
+  for (const match of text.matchAll(sqlTokenRe)) {
+    const token = match[0];
+    if (/^(?:SQL|SQLite|MySQL|PostgreSQL|B-Tree|CTE|DML|DDL|SARGable|YYYY-MM)$/i.test(token)) continue;
+    if (match.index > last) nodes.push(text.slice(last, match.index));
+    nodes.push(make("code", token));
+    last = match.index + token.length;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+}
+
 function setInstruction(target, instruction) {
   const el = typeof target === "string" ? get(target) : target;
   if (!el) return;
@@ -230,17 +244,14 @@ function setInstruction(target, instruction) {
     el.textContent = "";
     return;
   }
-  const sqlTokenRe = /\b(?:IS\s+NOT\s+NULL|IS\s+NULL|GROUP\s+BY|ORDER\s+BY|LEFT\s+JOIN|INNER\s+JOIN|UNION\s+ALL|NOT\s+EXISTS|EXPLAIN\s+QUERY\s+PLAN|PRIMARY\s+KEY|FOREIGN\s+KEY)\b|[a-zA-Z_][a-zA-Z_0-9]*\((?:[^()]+|\([^()]*\))*\)|[a-zA-Z_][a-zA-Z_0-9]*(?:\.[a-zA-Z_][a-zA-Z_0-9]*)?/g;
   const nodes = [];
   let last = 0;
-  for (const match of instruction.matchAll(sqlTokenRe)) {
-    const text = match[0];
-    if (/^(?:SQL|SQLite|MySQL|PostgreSQL)$/i.test(text)) continue;
-    if (match.index > last) nodes.push(instruction.slice(last, match.index));
-    nodes.push(make("code", text));
-    last = match.index + text.length;
+  for (const match of instruction.matchAll(/`([^`]+)`/g)) {
+    if (match.index > last) appendSqlTextNodes(nodes, instruction.slice(last, match.index));
+    nodes.push(make("code", match[1]));
+    last = match.index + match[0].length;
   }
-  if (last < instruction.length) nodes.push(instruction.slice(last));
+  if (last < instruction.length) appendSqlTextNodes(nodes, instruction.slice(last));
   el.replaceChildren(...nodes);
 }
 

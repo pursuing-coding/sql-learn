@@ -74,7 +74,7 @@ html[data-theme="dark"] .sql-editor-shell {
 /* Contextual autocomplete popover */
 .sql-ac-popup {
   position: fixed; z-index: 30;
-  min-width: 224px; max-width: min(320px, calc(100vw - 20px));
+  min-width: 268px; max-width: min(360px, calc(100vw - 20px));
   max-height: 244px; overflow-y: auto; scrollbar-width: thin;
   padding: 4px; border-radius: 10px;
   border: 1px solid var(--rule);
@@ -87,7 +87,7 @@ html[data-theme="dark"] .sql-ac-popup {
   box-shadow: 0 14px 34px rgba(0, 0, 0, .48), 0 2px 8px rgba(0, 0, 0, .28);
 }
 .sql-ac-item {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; gap: 10px;
   width: 100%; padding: 5px 8px; border: 0; border-radius: 7px;
   background: transparent; color: var(--ink); text-align: left;
   font-size: .8rem; line-height: 1.35;
@@ -109,8 +109,8 @@ html[data-theme="dark"] .sql-ac-badge.kind-fn { color: #c792ea; background: rgba
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .sql-ac-detail {
-  margin-left: auto; font-size: .71rem; color: var(--muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px;
+  margin-left: auto; padding-left: 10px; font-size: .71rem; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px;
 }
 
 @media (forced-colors: active) {

@@ -264,6 +264,8 @@ const lessons = [
     },
     exampleNote: "对照两张表，方宁的 class_id 是 1，匹配到的班名是一班。",
     pitfall: "students.id 是学号。连接班级时，要用 students.class_id 对应 classes.id。",
+    question: "先想一想：如果在 JOIN 时误写成 s.id = c.id，结果会出现什么问题？",
+    answer: "会把学号当成班级编号去匹配（例如 1 号学生对应一班、2 号学生对应二班），5 号以后的学生还会因为找不到 5 班而被整个漏掉。",
     task: "列出所有学生的姓名和所在班名。依次返回 students.name、classes.title，每名学生一行。",
     hint: "班级表里存着班名。沿用示例的连接条件，把学号 s.id 换成姓名 s.name。",
     solution: "SELECT s.name, c.title\nFROM students AS s\nJOIN classes AS c ON s.class_id = c.id;"
@@ -410,6 +412,8 @@ const lessons = [
     },
     exampleNote: "CTE 把复杂的分组步骤隔离开来，外层只负责清晰地关联和展示。",
     pitfall: "当一个字段有 NULL 时，HAVING 或外层筛选的均分依赖 AVG(grade) 自动跳过空值。",
+    question: "先想一想：在 WITH avg_scores AS (...) 中定义好单科均分后，同一个查询里还能再被下游多个 JOIN 复用吗？",
+    answer: "可以。在一次查询语句里，CTE 定义的临时结果集可以被后续主查询和其他后面的 CTE 像普通表一样多次引用。",
     task: "先在 CTE 中按 student_id 统计 enrollments 表已录入成绩的平均值（ROUND(AVG(grade), 1)），再关联 students 和 classes，筛选单科平均分 >= 88 的学生。依次返回学生姓名、班名、单科平均分。",
     hint: "在 WITH avg_scores AS (...) 中计算 ROUND(AVG(grade), 1) AS avg_grade，外层 JOIN students 与 classes 并加 WHERE a.avg_grade >= 88。",
     solution: "WITH avg_scores AS (\n  SELECT student_id, ROUND(AVG(grade), 1) AS 单科均分\n  FROM enrollments\n  GROUP BY student_id\n)\nSELECT s.name, c.title, a.单科均分\nFROM avg_scores AS a\nJOIN students AS s ON s.id = a.student_id\nJOIN classes AS c ON c.id = s.class_id\nWHERE a.单科均分 >= 88;"
@@ -503,11 +507,13 @@ const lessons = [
     },
     exampleNote: "沙箱执行 INSERT 后，验证表里多出了第 106 号课程，而真实练习库并未被污染。",
     pitfall: "执行 UPDATE 前建议先用相同的 WHERE 条件 SELECT 一遍，确认只命中了目标行再动手修改。",
+    question: "先想一想：如果在 UPDATE courses SET credits = credits + 1 时漏写了 WHERE 条件，会发生什么？",
+    answer: "整张 courses 表所有课程的学分都会被加 1，而不只是设计类课程。",
     dialect: "需要「存在即更新、否则插入」时，SQLite 与 PostgreSQL 支持 INSERT ... ON CONFLICT DO UPDATE；MySQL 对应写法是 ON DUPLICATE KEY UPDATE。",
     verifySql: "SELECT id, name, category, credits FROM courses ORDER BY id ASC;",
     ordered: true,
     task: "在沙箱中完成两项数据变更：1) 向 courses 插入一条新记录 (106, '数据库优化', '数据', 4)；2) 将 category = '设计' 的课程学分（credits）增加 1。",
-    hint: "第二条语句写成 UPDATE courses SET credits = credits + 1 WHERE category = '设计';。",
+    hint: "第二条语句写成 `UPDATE courses SET credits = credits + 1 WHERE category = '设计';`。",
     solution: "INSERT INTO courses (id, name, category, credits)\nVALUES (106, '数据库优化', '数据', 4);\nUPDATE courses\nSET credits = credits + 1\nWHERE category = '设计';"
   },
   {
@@ -524,7 +530,7 @@ const lessons = [
     exampleNote: "带着 WHERE id = 106 的 DELETE 只精准移除了 106 号测试课，其他课程不受影响。",
     pitfall: "忘了写 WHERE 会清空整张表；把 id = 105 写死在语句里，换到第二组数据就会删错或漏删。",
     task: "从 courses 表中删除在 enrollments 里没有任何选课记录的课程。",
-    hint: "使用 DELETE FROM courses WHERE NOT EXISTS (SELECT 1 FROM enrollments AS e WHERE e.course_id = courses.id);。",
+    hint: "使用 `DELETE FROM courses WHERE NOT EXISTS (SELECT 1 FROM enrollments AS e WHERE e.course_id = courses.id);`。",
     verifySql: "SELECT id, name FROM courses ORDER BY id ASC;",
     ordered: true,
     solution: "DELETE FROM courses\nWHERE NOT EXISTS (\n  SELECT 1 FROM enrollments AS e WHERE e.course_id = courses.id\n);"
@@ -568,13 +574,15 @@ const lessons = [
     },
     exampleNote: "执行 ROLLBACK 后，全表成绩立刻回到修改前的原始状态。",
     pitfall: "一旦执行了 COMMIT，改动就正式生效，之后再执行 ROLLBACK 也无法挽回；因此关键修改先检查再提交。",
+    question: "先想一想：如果只写了 BEGIN 和 UPDATE，忘记写 COMMIT 或 ROLLBACK，数据变更会生效吗？",
+    answer: "在事务未提交前，变更只停留在未闭合的挂起事务里，其它连接看不到，连接断开后还会自动回滚；养成成对闭合事务的习惯非常关键。",
     dialect: "MySQL 可写 START TRANSACTION，PostgreSQL 与 SQLite 常用 BEGIN；DDL 语句在 MySQL 会隐式提交事务，而在 PostgreSQL/SQLite 中可被回滚。",
     verifySql: "SELECT id, name, score FROM students ORDER BY id ASC;",
     ordered: true,
     requirePattern: /\bBEGIN\b[\s\S]*\bROLLBACK\b[\s\S]*\bCOMMIT\b/i,
     requireMessage: "请按事务流程先使用 BEGIN 与 ROLLBACK 撤销误操作，再开启新事务用 COMMIT 提交正确的加分修改。",
     task: "先用 ROLLBACK 撤销起始代码中的误操作（清零成绩），然后开启一个新事务（BEGIN），将 class_id = 1 且 score IS NOT NULL 的学生成绩各加 2 分，最后 COMMIT 提交。",
-    hint: "结构为：BEGIN; UPDATE ...; ROLLBACK; BEGIN; UPDATE students SET score = score + 2 WHERE class_id = 1 AND score IS NOT NULL; COMMIT;。",
+    hint: "结构为：`BEGIN; UPDATE ...; ROLLBACK; BEGIN; UPDATE students SET score = score + 2 WHERE class_id = 1 AND score IS NOT NULL; COMMIT;`。",
     solution: "BEGIN;\nUPDATE students SET score = 0 WHERE score IS NOT NULL;\nROLLBACK;\nBEGIN;\nUPDATE students SET score = score + 2\nWHERE class_id = 1 AND score IS NOT NULL;\nCOMMIT;"
   },
 
@@ -592,13 +600,13 @@ const lessons = [
     },
     exampleNote: "单列索引让执行计划从 SCAN 变成了 SEARCH (student_id=?)；在本题中，进一步加上 exam_date 组成联合索引还能在索引中继续过滤日期。",
     pitfall: "联合索引遵循最左前缀原则：查询条件只有 exam_date 时无法利用 (student_id, exam_date) 的首列定位；索引也会占空间并略微降低写入速度。",
-    dialect: "查看执行计划时，MySQL 使用 EXPLAIN SELECT ...；PostgreSQL 常用 EXPLAIN ANALYZE SELECT ... 查看真实耗时与行数。",
+    dialect: "查看执行计划时，MySQL 使用 `EXPLAIN SELECT ...`；PostgreSQL 常用 `EXPLAIN ANALYZE SELECT ...` 查看真实耗时与行数。",
     planQuery: "SELECT id, exam_date, grade FROM enrollments WHERE student_id = 1 AND exam_date >= '2026-04-01'",
     planTargetTable: "enrollments",
     planRequirePattern: /student_id\s*=\s*\?.*exam_date\s*>/i,
     planRequireMessage: "当前索引尚未同时覆盖 student_id 与 exam_date，请创建联合索引 (student_id, exam_date)。",
-    task: "为 enrollments 表创建合适的索引，使查询 SELECT id, exam_date, grade FROM enrollments WHERE student_id = 1 AND exam_date >= '2026-04-01' 的执行计划从 SCAN 优化为 SEARCH ... USING INDEX。",
-    hint: "把等值条件列放在前面、范围条件列放在后面：CREATE INDEX idx_enroll_student_date ON enrollments(student_id, exam_date);。",
+    task: "为 enrollments 表创建合适的索引，使查询 `SELECT id, exam_date, grade FROM enrollments WHERE student_id = 1 AND exam_date >= '2026-04-01'` 的执行计划从 SCAN 优化为 `SEARCH ... USING INDEX`。",
+    hint: "把等值条件列放在前面、范围条件列放在后面：`CREATE INDEX idx_enroll_student_date ON enrollments(student_id, exam_date);`。",
     solution: "CREATE INDEX idx_enroll_student_date\nON enrollments(student_id, exam_date);"
   },
   {
@@ -617,10 +625,10 @@ const lessons = [
     exampleNote: "改写为半开区间后，执行计划成功变为 SEARCH enrollments USING INDEX idx_enroll_date。",
     pitfall: "除了对索引列套用函数，对索引列做四则运算（score + 10 >= 90）、以通配符开头的 LIKE '%关键字'、或隐式类型转换同样会导致索引失效。",
     question: "先想一想：把 LIKE '2026-04%' 改成 LIKE '%2026-04%'，哪个还能走文本索引范围定位？",
-    answer: "只有前缀匹配 '2026-04%' 可以利用 B-Tree 顺序范围定位；一旦通配符 % 放在开头（'%2026-04%'），索引就无法按前缀定位而退化为扫描。",
+    answer: "只有前缀匹配 `'2026-04%'` 可以利用 B-Tree 顺序范围定位；一旦通配符 `%` 放在开头（`'%2026-04%'`），索引就无法按前缀定位而退化为扫描。",
     dialect: "这一优化原则（SARGable：可利用索引搜索的谓词）在 SQLite、MySQL、PostgreSQL 中完全相通。",
     task: "改写起始查询的 WHERE 条件，查出 2026 年 4 月的全部选课记录（依次返回 id、student_id、exam_date、grade），并确保执行计划命中索引 SEARCH 而非 SCAN。",
-    hint: "把 strftime('%Y-%m', exam_date) = '2026-04' 替换为 exam_date >= '2026-04-01' AND exam_date < '2026-05-01'。",
+    hint: "把 `strftime('%Y-%m', exam_date) = '2026-04'` 替换为 `exam_date >= '2026-04-01' AND exam_date < '2026-05-01'`。",
     solution: "SELECT id, student_id, exam_date, grade\nFROM enrollments\nWHERE exam_date >= '2026-04-01'\n  AND exam_date < '2026-05-01';"
   }
 ];

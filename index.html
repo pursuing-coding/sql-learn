@@ -8,13 +8,13 @@
   <meta name="theme-color" id="theme-color" content="#ffffff">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <script>try { if (localStorage.getItem("pursuing-coding.sql-basics.v1.theme") === "dark") { document.documentElement.dataset.theme = "dark"; document.getElementById("theme-color").content = "#161618"; } if (localStorage.getItem("pursuing-coding.sql-basics.v1.rail") === "collapsed") { document.documentElement.dataset.rail = "collapsed"; } } catch {}</script>
-  <link rel="stylesheet" href="./course.css?v=29f1bf98e5b8">
-  <link rel="stylesheet" href="./sql-editor.css?v=29f1bf98e5b8">
-  <script defer src="./data.js?v=29f1bf98e5b8"></script>
-  <script defer src="./lessons.js?v=29f1bf98e5b8"></script>
-  <script defer src="./sql-kit.js?v=29f1bf98e5b8"></script>
-  <script defer src="./sql-editor.js?v=29f1bf98e5b8"></script>
-  <script defer src="./course.js?v=29f1bf98e5b8"></script>
+  <link rel="stylesheet" href="./course.css?v=2af7a6dc57c8">
+  <link rel="stylesheet" href="./sql-editor.css?v=2af7a6dc57c8">
+  <script defer src="./data.js?v=2af7a6dc57c8"></script>
+  <script defer src="./lessons.js?v=2af7a6dc57c8"></script>
+  <script defer src="./sql-kit.js?v=2af7a6dc57c8"></script>
+  <script defer src="./sql-editor.js?v=2af7a6dc57c8"></script>
+  <script defer src="./course.js?v=2af7a6dc57c8"></script>
 </head>
 <body>
   <a class="skip" href="#editor">跳到查询编辑器</a>
@@ -28,7 +28,7 @@
         <strong>sql-learn</strong><span class="brand-caption">SQL 系统练习</span>
       </div>
       <div class="progress-hub"><span><span class="progress-label">已完成 </span><b id="progress"></b></span><progress id="progress-bar" value="0" max="32" aria-label="已通过课节"></progress></div>
-      <div class="header-actions"><button type="button" id="cheatsheet-toggle" class="header-pill" aria-haspopup="dialog" aria-controls="cheatsheet-modal">语法速查</button><button type="button" id="theme" class="icon-button" aria-label="切换深色模式" title="切换深色模式"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 14a8.4 8.4 0 0 1-10-10 8.7 8.7 0 1 0 10 10Z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></button><div class="more-menu"><button type="button" id="more-toggle" class="icon-button" aria-label="更多工具" title="更多工具" aria-haspopup="menu" aria-expanded="false" aria-controls="more-popover"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button><div id="more-popover" class="menu-popover" role="menu" hidden><button type="button" id="download-sql" class="menu-item" role="menuitem">导出当前 SQL (.sql)</button><button type="button" id="download-kit" class="menu-item" role="menuitem">下载本机实战包 (.zip)</button><hr class="menu-sep"><button type="button" id="reset-progress" class="menu-item danger" role="menuitem">重置学习进度</button></div></div></div>
+      <div class="header-actions"><button type="button" id="cheatsheet-toggle" class="header-pill" aria-haspopup="dialog" aria-controls="cheatsheet-modal">语法速查</button><button type="button" id="theme" class="icon-button" aria-label="切换深色模式" title="切换深色模式"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 14a8.4 8.4 0 0 1-10-10 8.7 8.7 0 1 0 10 10Z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></button><div class="more-menu"><button type="button" id="more-toggle" class="icon-button" aria-label="更多工具" title="更多工具" aria-haspopup="menu" aria-expanded="false" aria-controls="more-popover"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button><div id="more-popover" class="menu-popover" role="menu" hidden><button type="button" id="download-sql" class="menu-item" role="menuitem"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v7.5m0 0-3-3m3 3 3-3M3 12.5h10"/></svg><span>导出当前 SQL (.sql)</span></button><button type="button" id="download-kit" class="menu-item" role="menuitem"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="M2.5 6.5h11M8 6.5v6.5"/></svg><span>下载本机实战包 (.zip)</span></button><hr class="menu-sep"><button type="button" id="reset-progress" class="menu-item danger" role="menuitem"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a5 5 0 1 1 1.5 3.6M3 4.5V8h3.5"/></svg><span>重置学习进度</span></button></div></div></div>
     </header>
     <noscript>请启用 JavaScript，以便加载课程并运行 SQLite。</noscript>
     <main class="lesson-layout">
@@ -228,7 +228,7 @@ ORDER BY col2 DESC LIMIT 5;</code></pre>
                 <pre><code>CASE WHEN score &gt;= 90 THEN '优' ELSE '良' END
 COALESCE(score, 0)
 strftime('%Y-%m', exam_date)</code></pre>
-                <p><code>BETWEEN a AND b</code> 含两端边界；<code>LIKE '%词_'</code> 中 <code>%</code> 匹配任意长度。</p>
+                <p><code>BETWEEN a AND b</code> 含两端边界；<code>LIKE '%词_'</code> 中 <code>%</code> 匹配任意长，<code>_</code> 匹配单字符。</p>
               </article>
               <article class="cheat-card">
                 <h4>3. 统计与分组过滤</h4>
@@ -262,7 +262,7 @@ UNION ALL SELECT name FROM teachers;</code></pre>
     PARTITION BY class_id ORDER BY score DESC
   ) AS rn FROM students
 )</code></pre>
-                <p><code>LAG(col) OVER (...)</code> 取上一行；<code>ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</code> 做累计。</p>
+                <p><code>LAG(col) OVER (...)</code> 取上一行；<code>ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW</code> 做累计汇总。</p>
               </article>
               <article class="cheat-card">
                 <h4>7. 写入、约束与事务</h4>
