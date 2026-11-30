@@ -5,10 +5,10 @@
 **零构建浏览器端 SQL 交互式学习实验室 · 从零基础到窗口函数、事务与索引优化**
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-0071E3?style=flat-square)](https://pursuing-coding.github.io/sql-learn/)
-[![SQLite Engine](https://img.shields.io/badge/SQLite-3.54.1_WASM_(sql.js_1.17.0)-0F62FE?style=flat-square)](vendor/sql.js-1.17.0/)
+[![CI & Pages](https://img.shields.io/github/actions/workflow/status/pursuing-coding/sql-learn/pages.yml?branch=main&style=flat-square&label=CI%20%26%20Pages)](https://github.com/pursuing-coding/sql-learn/actions/workflows/pages.yml)
+[![SQLite Engine](https://img.shields.io/badge/SQLite-3.54.1_WASM-0F62FE?style=flat-square)](vendor/sql.js-1.17.0/)
 [![Lessons](https://img.shields.io/badge/Curriculum-32_Lessons_%2B_Playground-16A34A?style=flat-square)](lessons.js)
 [![Architecture](https://img.shields.io/badge/Architecture-Zero_Build_·_Vanilla_JS-475569?style=flat-square)](index.html)
-[![Tests](https://img.shields.io/badge/Tests-19%2F19_Passing-16A34A?style=flat-square)](tests/sql-course.test.cjs)
 
 [**在线体验实验室**](https://pursuing-coding.github.io/sql-learn/) · [**自由演练场**](https://pursuing-coding.github.io/sql-learn/#playground) · [**Pursuing Coding 课程大厅**](https://pursuing-coding.github.io/)
 
@@ -26,52 +26,21 @@
 - **隔离可写沙箱与执行计划分析**：后半程课程支持真正的 `INSERT`、`UPDATE`、`DELETE`、`CREATE TABLE` 约束校验与 `BEGIN / ROLLBACK / COMMIT` 事务沙箱（含未关闭事务自动检测），并在索引专题内集成 `EXPLAIN QUERY PLAN` 扫描路径可视化与 SARGable 索引命中验证。
 - **自由演练场与离线实战包**：`#playground` 演练场开放全部 5 张关联表与即用型联查/计划模板；顶栏 `···` 工具菜单支持一键导出当前 `.sql` 脚本，以及打包导出零依赖的本机练习包 `sql-practice-kit.zip`（含完整建表与初始化数据）。
 
-## 内置数据模型（ER 关系图）
+## 内置数据模型
 
-工作台围绕贴近真实教务业务的 5 张关联表展开教学，所有数据表均提供 **第一组 / 第二组（Group 1 / Group 2）** 两套数据用于交叉验证：
+工作台围绕贴近真实教务业务的 **5 张关联表** 展开教学，所有数据表均内置 **第一组 / 第二组（Group 1 / Group 2）** 两套独立数据集，用于跨组交叉判题：
 
-```mermaid
-erDiagram
-    classes ||--o{ students : "class_id"
-    students ||--o{ enrollments : "student_id"
-    courses ||--o{ enrollments : "course_id"
-    teachers |o--o{ teachers : "manager_id"
+| 数据表 | 业务含义 | 字段与主键 | 关联关系 |
+| --- | --- | --- | --- |
+| `classes` | 班级 | `id` (PK)、`title`（班名） | 1 对多关联 `students` |
+| `students` | 学生 | `id` (PK)、`name`、`city`、`score`（可空）、`class_id` (FK) | `class_id -> classes.id` |
+| `courses` | 课程 | `id` (PK)、`name`、`category`（学科方向）、`credits`（学分） | 1 对多关联 `enrollments` |
+| `enrollments` | 选课成绩 | `id` (PK)、`student_id` (FK)、`course_id` (FK)、`exam_date`、`grade`（可空） | `student_id -> students.id`、`course_id -> courses.id` |
+| `teachers` | 教师 | `id` (PK)、`name`、`department`、`manager_id` (FK)、`hired_on` | `manager_id -> teachers.id`（自关联层级） |
 
-    classes {
-        int id PK "班级编号"
-        text title "班名"
-    }
-
-    students {
-        int id PK "学号"
-        text name "姓名"
-        text city "城市"
-        int score "成绩（可为空）"
-        int class_id FK "班级编号"
-    }
-
-    courses {
-        int id PK "课程编号"
-        text name "课程名"
-        text category "学科方向"
-        int credits "学分"
-    }
-
-    enrollments {
-        int id PK "记录编号"
-        int student_id FK "学号"
-        int course_id FK "课程编号"
-        text exam_date "考试日期"
-        int grade "单科成绩（可为空）"
-    }
-
-    teachers {
-        int id PK "教师编号"
-        text name "姓名"
-        text department "院系"
-        int manager_id FK "直属主管编号"
-        text hired_on "入职日期"
-    }
+```text
+classes (1) ──< students (N) ──< enrollments (N) >── courses (1)
+teachers.manager_id ──> teachers.id  （自关联组织层级）
 ```
 
 ## 完整课程体系（7 大章节 · 32 课 + 自由演练场）
