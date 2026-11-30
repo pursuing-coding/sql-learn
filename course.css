@@ -413,14 +413,14 @@ body:not(.is-resizing) .code-page { transition: height .14s ease; }
   touch-action: none; user-select: none; position: relative; z-index: 2;
 }
 .pane-resizer::before {
-  content: ""; width: 36px; height: 3px; border-radius: 999px;
-  background: var(--rule); opacity: .55;
-  transition: width .16s ease, background-color .16s ease, opacity .16s ease;
+  content: ""; width: 28px; height: 1.5px; border-radius: 999px;
+  background: var(--rule); opacity: .4;
+  transition: width .16s ease, height .16s ease, background-color .16s ease, opacity .16s ease;
 }
 .pane-resizer:hover::before,
 .pane-resizer:focus-visible::before,
 body.is-resizing .pane-resizer::before {
-  width: 56px; background: var(--accent); opacity: 1;
+  width: 48px; height: 2px; background: var(--accent); opacity: .85;
 }
 .pane-resizer:focus-visible { outline: none; }
 body.is-resizing, body.is-resizing * { cursor: row-resize; user-select: none; }
