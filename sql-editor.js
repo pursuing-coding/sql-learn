@@ -1108,9 +1108,9 @@ function initializeSqlEditor(textarea, options = {}) {
       }
     }
 
-    // 3. Accessibility Escape to release Tab focus trap
+    // 3. Accessibility Escape to release Tab focus trap (unless exiting Focus Mode)
     if (event.key === "Escape") {
-      releaseTab = true;
+      if (!document.body.classList.contains("is-focused")) releaseTab = true;
       return;
     }
 

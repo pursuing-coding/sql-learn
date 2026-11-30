@@ -1156,13 +1156,52 @@ get("rail-toggle").addEventListener("click", () => {
   setRailCollapsed(document.documentElement.dataset.rail !== "collapsed");
 });
 function setFocusMode(on) {
+  const ed = get("editor");
+  const { selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft } = ed;
   document.body.classList.toggle("is-focused", on);
-  get("focus").setAttribute("aria-pressed", String(on));
+  const focusBtn = get("focus");
+  focusBtn.setAttribute("aria-pressed", String(on));
   const label = on ? "退出专注" : "专注";
-  get("focus").setAttribute("aria-label", label);
-  get("focus").querySelector("span").textContent = label;
+  focusBtn.setAttribute("aria-label", label);
+  focusBtn.querySelector("span").textContent = label;
   if (on) get("focus-task").open = false;
-  (on ? get("editor") : get("focus")).focus();
+
+  ed.focus({ preventScroll: true });
+  if (typeof selectionStart === "number") {
+    ed.setSelectionRange(selectionStart, selectionEnd, selectionDirection || "none");
+  }
+  ed.scrollTop = scrollTop;
+  ed.scrollLeft = scrollLeft;
+
+  const ensureCaretVisible = () => {
+    const cs = getComputedStyle(ed);
+    const lineHeight = parseFloat(cs.lineHeight) || 23;
+    const padTop = parseFloat(cs.paddingTop) || 12;
+    const caretIdx = typeof ed.selectionStart === "number" ? ed.selectionStart : 0;
+    const lineIndex = ed.value.slice(0, caretIdx).split("\n").length - 1;
+    const lineTop = padTop + lineIndex * lineHeight;
+    const lineBottom = lineTop + lineHeight;
+    if (ed.clientHeight > 0) {
+      if (lineBottom > ed.scrollTop + ed.clientHeight - 4) {
+        ed.scrollTop = Math.max(0, lineBottom - ed.clientHeight + 8);
+      } else if (lineTop < ed.scrollTop) {
+        ed.scrollTop = Math.max(0, lineTop - 8);
+      }
+    }
+    if (editorApi) editorApi.refresh();
+  };
+
+  ensureCaretVisible();
+  requestAnimationFrame(ensureCaretVisible);
+  const codePage = ed.closest(".code-page");
+  if (codePage) {
+    const onEnd = event => {
+      if (event.target !== codePage || event.propertyName !== "height") return;
+      codePage.removeEventListener("transitionend", onEnd);
+      ensureCaretVisible();
+    };
+    codePage.addEventListener("transitionend", onEnd);
+  }
 }
 get("focus").addEventListener("click", () => setFocusMode(!document.body.classList.contains("is-focused")));
 document.addEventListener("keydown", event => {
