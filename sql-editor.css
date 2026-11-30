@@ -1,24 +1,26 @@
 .sql-editor-shell {
   --code-ink: var(--ink);
-  --code-key: var(--accent);
-  --code-fn: #6f42c1;
-  --code-value: #b25000;
-  --code-comment: var(--muted);
-  --line-active: rgba(0, 113, 227, .055);
+  --code-key: #0066d6;
+  --code-fn: #7c3aed;
+  --code-value: #c2410c;
+  --code-comment: #86909c;
+  --line-active: rgba(0, 113, 227, .05);
   --paren-match: rgba(0, 113, 227, .16);
   display: grid; grid-template-columns: 40px minmax(0,1fr); height: 100%;
-  border-radius: inherit; color: var(--code-ink); background: var(--surface);
+  border-radius: inherit; color: var(--code-ink); background: var(--editor-bg);
   font: .92rem/1.56 var(--mono); font-variant-ligatures: none; tab-size: 2;
 }
 html[data-theme="dark"] .sql-editor-shell {
-  --code-key: #64a8ff;
-  --code-fn: #c792ea;
-  --code-value: #ffb86c;
-  --line-active: rgba(255, 255, 255, .045);
-  --paren-match: rgba(100, 168, 255, .24);
+  --code-key: #66b2ff;
+  --code-fn: #d2a8ff;
+  --code-value: #ffa657;
+  --code-comment: #768390;
+  --line-active: rgba(88, 166, 255, .055);
+  --paren-match: rgba(102, 178, 255, .24);
 }
 .sql-gutter-wrap {
   position: relative; overflow: hidden; border-right: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--surface) 70%, var(--editor-bg));
 }
 .sql-gutter-active {
   position: absolute; top: 0; left: 0; right: 0;
@@ -73,7 +75,7 @@ html[data-theme="dark"] .sql-editor-shell {
 .sql-editor-shell .sql-key { color: var(--code-key); font-weight: 520; }
 .sql-editor-shell .sql-fn { color: var(--code-fn); font-weight: 520; }
 .sql-editor-shell .sql-value { color: var(--code-value); }
-.sql-editor-shell .sql-comment { color: var(--code-comment); }
+.sql-editor-shell .sql-comment { color: var(--code-comment); font-style: italic; }
 .sql-paren-match {
   background: var(--paren-match);
   border-radius: 3px;
