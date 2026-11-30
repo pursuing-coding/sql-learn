@@ -22,6 +22,10 @@ const save = (key, value) => {
   try { localStorage.setItem(storagePrefix + key, value); }
   catch { get("storage-status").textContent = "浏览器无法保存进度。本次打开页面期间仍可继续练习。"; }
 };
+const removeSaved = key => {
+  memory.delete(key);
+  try { localStorage.removeItem(storagePrefix + key); } catch {}
+};
 
 let lesson;
 let worker;
@@ -1204,6 +1208,90 @@ function setFocusMode(on) {
   }
 }
 get("focus").addEventListener("click", () => setFocusMode(!document.body.classList.contains("is-focused")));
+function initEditorResizer() {
+  const resizer = get("editor-resizer");
+  const codePage = get("editor").closest(".code-page");
+  if (!resizer || !codePage) return;
+  const minHeight = 120;
+  const maxHeight = () => Math.max(360, Math.min(680, Math.round(window.innerHeight * 0.68)));
+  const clampHeight = px => Math.round(Math.min(maxHeight(), Math.max(minHeight, px)));
+  const activeKey = () => document.body.classList.contains("is-focused") ? "focus-editor-height" : "editor-height";
+  const syncAria = px => {
+    resizer.setAttribute("aria-valuemax", String(maxHeight()));
+    resizer.setAttribute("aria-valuenow", String(Math.round(px)));
+  };
+  const applyHeight = (key, px, persist = false) => {
+    const clamped = clampHeight(px);
+    document.documentElement.style.setProperty("--" + key, clamped + "px");
+    if (key === activeKey()) syncAria(clamped);
+    if (persist) save(key, String(clamped));
+  };
+  const resetActiveHeight = () => {
+    const key = activeKey();
+    document.documentElement.style.removeProperty("--" + key);
+    removeSaved(key);
+    if (editorApi) editorApi.refresh();
+    requestAnimationFrame(() => syncAria(codePage.getBoundingClientRect().height));
+  };
+
+  for (const key of ["editor-height", "focus-editor-height"]) {
+    const stored = Number(read(key));
+    if (Number.isFinite(stored) && stored >= minHeight) applyHeight(key, stored, false);
+  }
+  syncAria(codePage.getBoundingClientRect().height);
+
+  let dragState = null;
+  resizer.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || matchMedia("(max-width: 760px)").matches) return;
+    event.preventDefault();
+    dragState = {
+      id: event.pointerId,
+      startY: event.clientY,
+      startHeight: codePage.getBoundingClientRect().height,
+      key: activeKey()
+    };
+    document.body.classList.add("is-resizing");
+    resizer.setPointerCapture(event.pointerId);
+  });
+  resizer.addEventListener("pointermove", event => {
+    if (!dragState || event.pointerId !== dragState.id) return;
+    applyHeight(dragState.key, dragState.startHeight + (event.clientY - dragState.startY), false);
+    if (editorApi) editorApi.refresh();
+  });
+  const endDrag = event => {
+    if (!dragState || event.pointerId !== dragState.id) return;
+    const finalHeight = clampHeight(dragState.startHeight + (event.clientY - dragState.startY));
+    applyHeight(dragState.key, finalHeight, true);
+    if (resizer.hasPointerCapture && resizer.hasPointerCapture(event.pointerId)) {
+      resizer.releasePointerCapture(event.pointerId);
+    }
+    dragState = null;
+    document.body.classList.remove("is-resizing");
+    if (editorApi) editorApi.refresh();
+  };
+  resizer.addEventListener("pointerup", endDrag);
+  resizer.addEventListener("pointercancel", endDrag);
+  resizer.addEventListener("dblclick", resetActiveHeight);
+  resizer.addEventListener("keydown", event => {
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      const delta = (event.shiftKey ? 64 : 24) * (event.key === "ArrowUp" ? -1 : 1);
+      applyHeight(activeKey(), codePage.getBoundingClientRect().height + delta, true);
+      if (editorApi) editorApi.refresh();
+    } else if (event.key === "Home" || event.key === "Enter" || event.key === "0") {
+      event.preventDefault();
+      resetActiveHeight();
+    }
+  });
+  window.addEventListener("resize", () => {
+    for (const key of ["editor-height", "focus-editor-height"]) {
+      const current = parseFloat(document.documentElement.style.getPropertyValue("--" + key));
+      if (Number.isFinite(current)) applyHeight(key, current, false);
+    }
+    syncAria(codePage.getBoundingClientRect().height);
+  });
+}
+initEditorResizer();
 document.addEventListener("keydown", event => {
   if (event.isComposing) return;
   if (event.key === "Escape") {

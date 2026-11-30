@@ -849,9 +849,6 @@ function initializeSqlEditor(textarea, options = {}) {
       lines.textContent = Array.from({ length: count }, (_, index) => String(index + 1)).join("\n");
       previousCount = count;
     }
-    if (shell.parentElement) {
-      shell.parentElement.style.setProperty("--editor-lines", String(Math.min(Math.max(count + 1, 6), 14)));
-    }
     const plain = textarea.value.length > 20000;
     surface.classList.toggle("plain", plain);
     if (!plain) {

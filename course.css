@@ -405,7 +405,25 @@ html[data-theme="dark"] .sql-value { color: #ffb86c; }
 #focus, .primary, #check { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 #focus { font-size: .75rem; color: var(--muted); padding: 3px 7px; white-space: nowrap; }
 #focus svg, .primary svg, #check svg { width: 13px; height: 13px; flex-shrink: 0; }
-.code-page { height: clamp(176px, calc(var(--editor-lines, 7) * 1.65 * .93rem + 26px), 350px); transition: height .14s ease; background: var(--surface); }
+.code-page { height: var(--editor-height, clamp(220px, 35vh, 320px)); background: var(--surface); }
+body:not(.is-resizing) .code-page { transition: height .14s ease; }
+.pane-resizer {
+  flex: none; height: 14px; margin: -14px 0;
+  display: grid; place-items: center; cursor: row-resize;
+  touch-action: none; user-select: none; position: relative; z-index: 2;
+}
+.pane-resizer::before {
+  content: ""; width: 36px; height: 3px; border-radius: 999px;
+  background: var(--rule); opacity: .55;
+  transition: width .16s ease, background-color .16s ease, opacity .16s ease;
+}
+.pane-resizer:hover::before,
+.pane-resizer:focus-visible::before,
+body.is-resizing .pane-resizer::before {
+  width: 56px; background: var(--accent); opacity: 1;
+}
+.pane-resizer:focus-visible { outline: none; }
+body.is-resizing, body.is-resizing * { cursor: row-resize; user-select: none; }
 .query-actions { flex-wrap: wrap; gap: 8px; padding: 9px 12px; border-top: 1px solid var(--hairline); background: var(--card); }
 .query-actions button { min-height: 32px; font-size: .82rem; white-space: nowrap; }
 .primary { background: var(--action); color: var(--on-action); font-weight: 580; box-shadow: 0 1px 2px rgba(0, 113, 227, .25); }
@@ -527,7 +545,7 @@ th.col-diff { color: var(--bad); background: var(--bad-wash) !important; }
 html[data-rail="collapsed"] .is-focused .lesson-layout,
 .is-focused .workspace { grid-template-columns: minmax(0,1fr); }
 .is-focused .practice-pane { max-width: 1080px; width: 100%; margin-inline: auto; }
-.is-focused .code-page { height: clamp(250px,40vh,480px); }
+.is-focused .code-page { height: var(--focus-editor-height, clamp(250px, 40vh, 480px)); }
 
 @media(min-width:641px) { .learn-pane th, .output-panel th { height: 44px; } }
 @media(max-width:1060px) {
@@ -546,6 +564,8 @@ html[data-rail="collapsed"] .is-focused .lesson-layout,
   .learn-pane, .practice-pane { display: contents; }
   .lesson-intro { order: 1; }
   .editor-panel { order: 2; }
+  .pane-resizer { display: none; }
+  .code-page { height: clamp(190px, 32vh, 260px); }
   .output-panel { order: 3; }
   .lesson-guide { order: 4; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 18px; margin-top: 0; padding-top: 0; border-top: 0; }
   .lesson-guide details[open] { flex: 1 0 100%; }
