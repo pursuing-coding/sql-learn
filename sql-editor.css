@@ -44,9 +44,20 @@ html[data-theme="dark"] .sql-editor-shell {
 }
 .sql-ink { overflow: hidden; pointer-events: none; }
 .sql-editor-input {
-  resize: none; overflow: auto; scrollbar-width: thin; color: transparent; caret-color: var(--accent);
+  resize: none; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
+  color: transparent; caret-color: var(--accent);
   -webkit-text-fill-color: transparent;
 }
+.sql-editor-input::-webkit-scrollbar,
+.sql-ac-popup::-webkit-scrollbar { width: 6px; height: 6px; }
+.sql-editor-input::-webkit-scrollbar-track,
+.sql-ac-popup::-webkit-scrollbar-track,
+.sql-editor-input::-webkit-scrollbar-corner,
+.sql-ac-popup::-webkit-scrollbar-corner { background: transparent; }
+.sql-editor-input::-webkit-scrollbar-thumb,
+.sql-ac-popup::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; }
+.sql-editor-input::-webkit-scrollbar-thumb:hover,
+.sql-ac-popup::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
 .sql-editor-input.has-compact-caret { caret-color: transparent; }
 .sql-editor-input:focus-visible { outline: none; }
 .sql-caret {
@@ -75,7 +86,7 @@ html[data-theme="dark"] .sql-editor-shell {
 .sql-ac-popup {
   position: fixed; z-index: 30;
   min-width: 268px; max-width: min(360px, calc(100vw - 20px));
-  max-height: 244px; overflow-y: auto; scrollbar-width: thin;
+  max-height: 244px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
   padding: 4px; border-radius: 10px;
   border: 1px solid var(--rule);
   background: color-mix(in srgb, var(--card) 94%, transparent);

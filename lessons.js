@@ -592,7 +592,7 @@ const lessons = [
     concept: "EXPLAIN QUERY PLAN 可以查看数据库如何查找数据。没有合适索引时只能逐行全表扫描（SCAN）；为条件列建立联合索引后，就能通过 B-Tree 直接定位（SEARCH USING INDEX）。",
     heading: "为高频查询建立联合索引",
     startNote: "下方要优化的查询是按 student_id 和 exam_date 筛选选课记录。先运行看看无索引时的执行计划，再写出 CREATE INDEX 语句。",
-    starter: "-- 目标查询：WHERE student_id = 1 AND exam_date >= '2026-04-01'\n-- 在下方编写 CREATE INDEX 语句",
+    starter: "-- 目标查询：WHERE student_id = 1\n--   AND exam_date >= '2026-04-01'\n-- 在下方编写 CREATE INDEX 语句",
     example: "CREATE INDEX idx_enroll_student\nON enrollments(student_id);",
     comparison: {
       label: "无索引", sql: "-- 尚未建立索引",

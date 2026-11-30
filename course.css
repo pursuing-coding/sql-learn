@@ -20,6 +20,8 @@
   --bad-wash: rgba(217, 48, 37, .09);
   --warn-wash: rgba(255, 159, 10, .10);
   --warn-rule: rgba(255, 159, 10, .28);
+  --scroll-thumb: rgba(0, 113, 227, .16);
+  --scroll-thumb-hover: rgba(0, 113, 227, .34);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, .04), 0 4px 14px rgba(0, 0, 0, .04);
   --shadow-seg: 0 1px 3px rgba(0, 0, 0, .10), 0 1px 1px rgba(0, 0, 0, .05);
   --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -48,6 +50,8 @@ html[data-theme="dark"] {
   --bad-wash: rgba(255, 69, 58, .14);
   --warn-wash: rgba(255, 159, 10, .12);
   --warn-rule: rgba(255, 159, 10, .26);
+  --scroll-thumb: rgba(88, 166, 255, .18);
+  --scroll-thumb-hover: rgba(88, 166, 255, .38);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, .28), 0 6px 18px rgba(0, 0, 0, .22);
   --shadow-seg: 0 1px 3px rgba(0, 0, 0, .42);
 }
@@ -158,33 +162,44 @@ html[data-rail="collapsed"] .course-rail {
   .lesson-layout, .course-rail, .rail-toggle .rail-pane-fill { transition: none; }
 }
 #chapters {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
   padding: 6px 10px 18px;
 }
 #chapters::-webkit-scrollbar,
 .learn-pane::-webkit-scrollbar,
 .practice-pane::-webkit-scrollbar,
 .modal-body::-webkit-scrollbar,
+.cheat-card pre::-webkit-scrollbar,
 .table-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
 #chapters::-webkit-scrollbar-track,
 .learn-pane::-webkit-scrollbar-track,
 .practice-pane::-webkit-scrollbar-track,
 .modal-body::-webkit-scrollbar-track,
-.table-scroll::-webkit-scrollbar-track { background: transparent; }
+.cheat-card pre::-webkit-scrollbar-track,
+.table-scroll::-webkit-scrollbar-track,
+#chapters::-webkit-scrollbar-corner,
+.learn-pane::-webkit-scrollbar-corner,
+.practice-pane::-webkit-scrollbar-corner,
+.modal-body::-webkit-scrollbar-corner,
+.cheat-card pre::-webkit-scrollbar-corner,
+.table-scroll::-webkit-scrollbar-corner { background: transparent; }
 #chapters::-webkit-scrollbar-thumb,
 .learn-pane::-webkit-scrollbar-thumb,
 .practice-pane::-webkit-scrollbar-thumb,
 .modal-body::-webkit-scrollbar-thumb,
+.cheat-card pre::-webkit-scrollbar-thumb,
 .table-scroll::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--muted) 26%, transparent);
+  background: var(--scroll-thumb);
   border-radius: 999px;
 }
 #chapters::-webkit-scrollbar-thumb:hover,
 .learn-pane::-webkit-scrollbar-thumb:hover,
 .practice-pane::-webkit-scrollbar-thumb:hover,
 .modal-body::-webkit-scrollbar-thumb:hover,
+.cheat-card pre::-webkit-scrollbar-thumb:hover,
 .table-scroll::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--muted) 46%, transparent);
+  background: var(--scroll-thumb-hover);
 }
 .course-rail h2 {
   flex: none; font-size: .78rem; font-weight: 600; color: var(--muted);
@@ -221,6 +236,7 @@ html[data-rail="collapsed"] .course-rail {
   height: 100%;
   overflow-y: auto;
   scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
   min-width: 0;
   background: var(--page);
   padding: 18px clamp(18px, 2vw, 26px) 32px;
@@ -230,6 +246,7 @@ html[data-rail="collapsed"] .course-rail {
   height: 100%;
   overflow-y: auto;
   scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
   min-width: 0;
   background: var(--rail);
   padding: 16px clamp(16px, 1.8vw, 24px) 32px;
@@ -389,8 +406,8 @@ html[data-theme="dark"] .sql-value { color: #ffb86c; }
 }
 .editor-panel { flex: none; overflow: hidden; transition: border-color .15s ease, box-shadow .15s ease; }
 .editor-panel:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--rule));
-  box-shadow: 0 0 0 3px var(--wash), var(--shadow-card);
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--rule));
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--accent) 13%, transparent), var(--shadow-card);
 }
 .editor-heading { justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; padding: 9px 12px 9px 16px; min-height: 40px; border-bottom: 1px solid var(--hairline); }
 .editor-title-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -414,13 +431,13 @@ body:not(.is-resizing) .code-page { transition: height .14s ease; }
 }
 .pane-resizer::before {
   content: ""; width: 28px; height: 1.5px; border-radius: 999px;
-  background: var(--rule); opacity: .4;
-  transition: width .16s ease, height .16s ease, background-color .16s ease, opacity .16s ease;
+  background: color-mix(in srgb, var(--accent) 26%, transparent); opacity: 1;
+  transition: width .16s ease, height .16s ease, background-color .16s ease;
 }
 .pane-resizer:hover::before,
 .pane-resizer:focus-visible::before,
 body.is-resizing .pane-resizer::before {
-  width: 48px; height: 2px; background: var(--accent); opacity: .85;
+  width: 48px; height: 2px; background: color-mix(in srgb, var(--accent) 75%, transparent); opacity: 1;
 }
 .pane-resizer:focus-visible { outline: none; }
 body.is-resizing, body.is-resizing * { cursor: row-resize; user-select: none; }
@@ -490,7 +507,7 @@ th.clickable-col:hover { background: var(--wash); }
 #plan-box, #example-plan-box { margin-top: 14px; }
 .plan-title { font-size: .77rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
 .meta { font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.table-scroll { max-width: 100%; overflow: auto; max-height: 320px; scrollbar-width: thin; border: 1px solid var(--hairline); border-radius: 8px; }
+.table-scroll { max-width: 100%; overflow: auto; max-height: 320px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; border: 1px solid var(--hairline); border-radius: 8px; }
 .output-panel .table-scroll { max-height: 360px; }
 .table-scroll:focus-visible { outline-offset: -2px; }
 table { width: 100%; border-spacing: 0; font-size: .83rem; line-height: 1.55; font-variant-numeric: tabular-nums; }
@@ -624,7 +641,7 @@ html[data-rail="collapsed"] .is-focused .lesson-layout,
 .modal-sub { margin-top: 2px; font-size: .78rem; color: var(--muted); }
 .modal-body {
   flex: 1 1 auto; min-height: 0;
-  overflow-y: auto; scrollbar-width: thin;
+  overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
   padding: 16px 20px 24px;
 }
 .modal-body:focus { outline: none; }
@@ -649,7 +666,7 @@ html[data-rail="collapsed"] .is-focused .lesson-layout,
 .cheat-card h4 { margin: 0; font-size: .82rem; font-weight: 620; color: var(--ink); }
 .cheat-card pre {
   margin: 0; padding: 9px 11px; border-radius: 8px; background: var(--card); border: 1px solid var(--hairline);
-  font: .76rem/1.55 var(--mono); white-space: pre; overflow-x: auto; scrollbar-width: thin;
+  font: .76rem/1.55 var(--mono); white-space: pre; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
 }
 .cheat-card p { font-size: .76rem; color: var(--muted); line-height: 1.55; }
 .cheat-card p code { font: .9em var(--mono); padding: 1px 4px; border-radius: 4px; background: var(--card); white-space: normal; overflow-wrap: break-word; }
