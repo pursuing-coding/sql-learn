@@ -274,5 +274,120 @@ sqlite3 -header -column practice.db
     triggerDownload(blob, filename);
   }
 
-  return { buildZipBytes, createZipBlob, buildSchemaAndSeedSql, buildPracticeKitFiles, downloadPracticeKit, downloadSqlFile };
+  function parseCsvRows(text, delimiter) {
+    const rows = [];
+    let row = [];
+    let cell = "";
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === "\"") {
+          if (text[i + 1] === "\"") { cell += "\""; i++; }
+          else inQuotes = false;
+        } else {
+          cell += ch;
+        }
+        continue;
+      }
+      if (ch === "\"") {
+        inQuotes = true;
+      } else if (ch === delimiter) {
+        row.push(cell);
+        cell = "";
+      } else if (ch === "\r" || ch === "\n") {
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+        row.push(cell);
+        rows.push(row);
+        row = [];
+        cell = "";
+      } else {
+        cell += ch;
+      }
+    }
+    if (cell.length > 0 || row.length > 0) {
+      row.push(cell);
+      rows.push(row);
+    }
+    return rows.filter(r => r.some(v => v.trim() !== ""));
+  }
+
+  function uniqueIdentifier(raw, used, fallbackPrefix) {
+    let base = String(raw || "").trim().replace(/[^a-zA-Z0-9_]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase();
+    if (!base || /^\d/.test(base)) base = fallbackPrefix + (base ? "_" + base : "");
+    let name = base;
+    let suffix = 2;
+    while (used.has(name)) { name = base + "_" + suffix++; }
+    used.add(name);
+    return name;
+  }
+
+  function parseCsvToTable(csvText, fileName = "custom_data.csv", existingNames = []) {
+    const cleaned = String(csvText || "").replace(/^\uFEFF/, "");
+    if (!cleaned.trim()) throw new Error("CSV 文件内容为空。");
+    const firstLine = cleaned.split(/\r?\n/, 1)[0] || "";
+    const delimiter = (firstLine.match(/\t/g) || []).length > (firstLine.match(/,/g) || []).length ? "\t" : ",";
+    const matrix = parseCsvRows(cleaned, delimiter);
+    if (matrix.length < 2) throw new Error("CSV 至少需要 1 行表头和 1 行数据。");
+
+    const headers = matrix[0].map((h, idx) => h.trim() || "col_" + (idx + 1));
+    const width = headers.length;
+    const rawRows = matrix.slice(1);
+    const MAX_ROWS = 5000;
+    const truncated = rawRows.length > MAX_ROWS;
+    const slicedRows = truncated ? rawRows.slice(0, MAX_ROWS) : rawRows;
+
+    const usedCols = new Set();
+    const columns = headers.map((h, idx) => uniqueIdentifier(h, usedCols, "col_" + (idx + 1)));
+    const usedTables = new Set(existingNames.map(n => String(n).toLowerCase()));
+    const stem = String(fileName || "csv_data").replace(/\.[^.]+$/, "");
+    const tableName = uniqueIdentifier(stem, usedTables, "csv");
+
+    const colTypes = columns.map((_, colIdx) => {
+      let hasNonEmpty = false;
+      let allInt = true;
+      let allNum = true;
+      for (const r of slicedRows) {
+        const raw = (r[colIdx] ?? "").trim();
+        if (raw === "" || /^null$/i.test(raw)) continue;
+        hasNonEmpty = true;
+        if (!/^-?\d+$/.test(raw)) allInt = false;
+        if (!/^-?(?:\d+\.?\d*|\.\d+)$/.test(raw)) allNum = false;
+      }
+      if (!hasNonEmpty || !allNum) return "TEXT";
+      return allInt ? "INTEGER" : "REAL";
+    });
+
+    const rows = slicedRows.map(r => columns.map((_, colIdx) => {
+      const raw = (colIdx < r.length ? r[colIdx] : "").trim();
+      if (raw === "" || /^null$/i.test(raw)) return null;
+      if (colTypes[colIdx] !== "TEXT") {
+        const num = Number(raw);
+        if (Number.isFinite(num)) return num;
+      }
+      return raw;
+    }));
+
+    const schema = columns.map((col, idx) => `"${col}" ${colTypes[idx]}`).join(", ");
+    return {
+      name: tableName,
+      label: stem || tableName,
+      schema,
+      columns,
+      labels: headers,
+      rows,
+      truncated,
+      custom: true
+    };
+  }
+
+  return {
+    buildZipBytes,
+    createZipBlob,
+    buildSchemaAndSeedSql,
+    buildPracticeKitFiles,
+    downloadPracticeKit,
+    downloadSqlFile,
+    parseCsvToTable
+  };
 })();

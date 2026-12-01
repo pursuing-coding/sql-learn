@@ -21,6 +21,20 @@ function database(SQL, alternate, options = {}) {
       insert.free();
     }
   }
+  if (Array.isArray(options.customTables)) {
+    for (const tbl of options.customTables) {
+      if (!tbl || !tbl.name || !tbl.schema || !Array.isArray(tbl.columns)) continue;
+      db.run('CREATE TABLE "' + tbl.name + '" (' + tbl.schema + ")");
+      if (Array.isArray(tbl.rows) && tbl.rows.length > 0) {
+        const insert = db.prepare('INSERT INTO "' + tbl.name + '" VALUES (' + tbl.columns.map(() => "?").join(", ") + ")");
+        try {
+          for (const row of tbl.rows) insert.run(row);
+        } finally {
+          insert.free();
+        }
+      }
+    }
+  }
   if (options.setupSql) db.run(options.setupSql);
   if (!options.writable) db.run("PRAGMA query_only = ON");
   return db;
@@ -360,8 +374,8 @@ function evaluatePlanQuery(lesson, sql, check, example, useAlternate) {
   return { result: chosen.result, plan: chosen.plan, passed: true };
 }
 
-function evaluatePlayground(sql, withPlan, useAlternate) {
-  const db = database(sqlModule, useAlternate, { writable: true });
+function evaluatePlayground(sql, withPlan, useAlternate, customTables = []) {
+  const db = database(sqlModule, useAlternate, { writable: true, customTables });
   try {
     if (!withPlan) {
       const { executed, lastResult } = runStatements(db, sql);
@@ -406,8 +420,8 @@ function evaluatePlayground(sql, withPlan, useAlternate) {
   }
 }
 
-function evaluate({ sql, lessonId, check, example, useAlternate }) {
-  if (lessonId === "__playground") return evaluatePlayground(sql, check, useAlternate);
+function evaluate({ sql, lessonId, check, example, useAlternate, customTables }) {
+  if (lessonId === "__playground") return evaluatePlayground(sql, check, useAlternate, customTables);
   const [db, alternate] = databasePair;
   const selected = useAlternate ? alternate : db;
   const lesson = lessons.find(item => item.id === lessonId);

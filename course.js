@@ -55,22 +55,52 @@ const playgroundMode = {
   id: "__playground",
   title: "自由演练场",
   heading: "SQL 自由演练场",
-  task: "自由组合全部 5 张表（students、classes、courses、enrollments、teachers），或测试建表、写入、事务与 EXPLAIN QUERY PLAN。",
+  task: "自由组合全部 5 张表（students、classes、courses、enrollments、teachers），或导入本地 CSV 建表，测试建表、写入、事务与 EXPLAIN QUERY PLAN。",
   starter: "SELECT s.name, c.title AS class_name, s.score\nFROM students AS s\nJOIN classes AS c ON c.id = s.class_id\nORDER BY s.score DESC;",
   tables: Object.keys(tables),
   mode: "playground"
 };
 const isPlayground = () => lesson === playgroundMode;
 let lastCourseLesson = lessons[0];
+const customTables = new Map();
+const allTables = () => isPlayground() && customTables.size > 0
+  ? { ...tables, ...Object.fromEntries(customTables) }
+  : tables;
+const customTablePayload = () => isPlayground() ? Array.from(customTables.values()) : [];
 
 function renderPlaygroundSchemas() {
   const list = get("pg-schema-list");
-  list.replaceChildren(...Object.entries(tables).map(([name, tbl]) => {
+  list.replaceChildren(...Object.entries(allTables()).map(([name, tbl]) => {
     const item = make("div");
-    item.className = "pg-schema-item";
+    item.className = "pg-schema-item" + (tbl.custom ? " is-custom" : "");
     const head = make("div");
     head.className = "pg-schema-head";
-    head.append(make("code", name), make("span", tbl.label));
+    const left = make("span");
+    left.className = "pg-schema-title";
+    left.append(make("code", name));
+    if (tbl.custom) {
+      const badge = make("small", "CSV");
+      badge.className = "pg-csv-badge";
+      left.append(badge);
+    }
+    const right = make("span");
+    right.className = "pg-schema-meta";
+    right.append(make("span", tbl.label + (tbl.custom ? " · " + tbl.rows.length + " 行" : "")));
+    if (tbl.custom) {
+      const rm = make("button", "×");
+      rm.type = "button";
+      rm.className = "pg-remove-btn";
+      rm.setAttribute("aria-label", "移除表 " + name);
+      rm.addEventListener("click", () => {
+        customTables.delete(name);
+        renderPlaygroundSchemas();
+        updateSourceOptions();
+        if (sourceName === name) sourceData("students", alternateSource);
+        else renderSourceTabs();
+      });
+      right.append(rm);
+    }
+    head.append(left, right);
     const cols = make("div", tbl.columns.join(", "));
     cols.className = "pg-schema-cols";
     item.append(head, cols);
@@ -139,13 +169,14 @@ function tableView(columns, rows, caption, labels = [], options = {}) {
 }
 
 function updateSourceOptions() {
+  const tblMap = allTables();
   const select = get("source-name");
   select.replaceChildren();
-  const related = lesson.tables || ["students", "classes"];
-  const allNames = Object.keys(tables);
+  const related = isPlayground() ? Object.keys(tblMap) : (lesson.tables || ["students", "classes"]);
+  const allNames = Object.keys(tblMap);
   const otherNames = allNames.filter(name => !related.includes(name));
   const addOption = (parent, name) => {
-    const option = make("option", name + " · " + tables[name].label);
+    const option = make("option", name + " · " + tblMap[name].label);
     option.value = name;
     parent.append(option);
   };
@@ -155,7 +186,7 @@ function updateSourceOptions() {
   }
   const primaryGroup = make("optgroup");
   primaryGroup.label = "本课数据表";
-  related.filter(name => tables[name]).forEach(name => addOption(primaryGroup, name));
+  related.filter(name => tblMap[name]).forEach(name => addOption(primaryGroup, name));
   const otherGroup = make("optgroup");
   otherGroup.label = "其他数据表";
   otherNames.forEach(name => addOption(otherGroup, name));
@@ -163,8 +194,9 @@ function updateSourceOptions() {
 }
 
 function renderSourceTabs() {
+  const tblMap = allTables();
   const container = get("source-tabs");
-  const related = (lesson.tables || ["students", "classes"]).filter(name => tables[name]);
+  const related = (isPlayground() ? Object.keys(tblMap) : (lesson.tables || ["students", "classes"])).filter(name => tblMap[name]);
   container.replaceChildren();
   if (related.length <= 1 && sourceName === related[0]) {
     container.hidden = true;
@@ -172,14 +204,15 @@ function renderSourceTabs() {
   }
   container.hidden = false;
   related.forEach(name => {
-    const rows = alternateSource ? alternateRows[name] : tables[name].rows;
+    const tbl = tblMap[name];
+    const rows = tbl.custom ? tbl.rows : (alternateSource ? alternateRows[name] : tbl.rows);
     const btn = make("button");
     btn.type = "button";
     btn.className = "source-tab";
     btn.setAttribute("role", "tab");
     const active = name === sourceName;
     btn.setAttribute("aria-selected", String(active));
-    btn.append(make("code", name), make("span", tables[name].label), make("small", String(rows.length)));
+    btn.append(make("code", name), make("span", tbl.label), make("small", String(rows.length)));
     btn.addEventListener("click", () => sourceData(name));
     container.append(btn);
   });
@@ -210,12 +243,13 @@ function updateSchemaKey() {
 }
 
 function sourceData(name, alternate = alternateSource) {
-  sourceName = tables[name] ? name : "students";
+  const tblMap = allTables();
+  sourceName = tblMap[name] ? name : "students";
   alternateSource = alternate;
-  const table = tables[sourceName];
-  const rows = alternate ? alternateRows[sourceName] : table.rows;
+  const table = tblMap[sourceName];
+  const rows = table.custom ? table.rows : (alternate ? alternateRows[sourceName] : table.rows);
   get("sample-set").value = alternate ? "second" : "first";
-  get("result-group").textContent = alternate ? "第二组数据" : "第一组数据";
+  get("result-group").textContent = table.custom ? "本地 CSV" : (alternate ? "第二组数据" : "第一组数据");
   get("source-size").textContent = rows.length + " 行 · " + table.columns.length + " 列";
   get("source-table").replaceChildren(tableView(table.columns, rows, table.label, table.labels, {
     onColumnClick: column => {
@@ -440,16 +474,88 @@ function targetCaption() {
 function setResultTab(tab) {
   if (tab === "example" && get("tab-example").hidden) tab = "result";
   if (tab === "target" && get("tab-target").hidden) tab = "result";
+  if (tab === "history" && get("tab-history").hidden) tab = "result";
   activeResultTab = tab;
-  const map = { result: ["tab-result", "pane-result"], target: ["tab-target", "pane-target"], example: ["tab-example", "pane-example"] };
+  const map = {
+    result: ["tab-result", "pane-result"],
+    target: ["tab-target", "pane-target"],
+    example: ["tab-example", "pane-example"],
+    history: ["tab-history", "pane-history"]
+  };
   for (const [key, [btnId, paneId]] of Object.entries(map)) {
     const selected = key === tab;
     get(btnId).setAttribute("aria-selected", String(selected));
     get(paneId).hidden = !selected;
   }
-  get("result-size").textContent = tabSizes[tab] || "";
-  const heading = tab === "target" ? targetCaption() : tab === "example" ? "示例对照" : "查询结果";
+  get("result-size").textContent = tab === "history" ? "" : (tabSizes[tab] || "");
+  const heading = tab === "target" ? targetCaption() : tab === "example" ? "示例对照" : tab === "history" ? "运行历史" : "查询结果";
   get("result-heading").querySelector("span").textContent = heading;
+}
+
+function readHistory(id) {
+  try {
+    const parsed = JSON.parse(read("history." + id) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function renderHistoryPane() {
+  if (!lesson) return;
+  const items = readHistory(lesson.id);
+  const tab = get("tab-history");
+  tab.hidden = items.length === 0;
+  if (tab.hidden && activeResultTab === "history") setResultTab("result");
+  get("history-count").textContent = items.length ? "最近 " + items.length + " 条执行记录（本地保存）" : "";
+  const list = get("history-list");
+  list.replaceChildren(...items.map(entry => {
+    const card = make("div");
+    card.className = "history-item";
+    const meta = make("div");
+    meta.className = "history-meta";
+    const left = make("div");
+    left.className = "history-summary";
+    const dot = make("span");
+    dot.className = "history-dot is-" + (entry.kind || "ok");
+    left.append(dot, make("span", entry.summary || "已运行"), make("small", entry.time || ""));
+    const restoreBtn = make("button", "恢复");
+    restoreBtn.type = "button";
+    restoreBtn.className = "inline-jump history-restore";
+    restoreBtn.addEventListener("click", () => {
+      if (pending) stopQuery();
+      const ed = get("editor");
+      ed.value = entry.sql;
+      ed.dispatchEvent(new Event("input", { bubbles: true }));
+      if (editorApi) editorApi.refresh();
+      setResultTab("result");
+      ed.focus();
+    });
+    meta.append(left, restoreBtn);
+    const pre = make("pre");
+    const code = make("code");
+    if (typeof renderSql === "function") renderSql(code, entry.sql);
+    else code.textContent = entry.sql;
+    pre.append(code);
+    card.append(meta, pre);
+    return card;
+  }));
+}
+
+function pushHistory(id, sql, kind, summary) {
+  const trimmed = String(sql || "").trim();
+  if (!trimmed) return;
+  const now = new Date();
+  const time = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0") + ":" + String(now.getSeconds()).padStart(2, "0");
+  const list = readHistory(id);
+  if (list[0] && list[0].sql === trimmed && list[0].kind === kind) {
+    list[0] = { sql: trimmed, kind, summary, time };
+  } else {
+    list.unshift({ sql: trimmed, kind, summary, time });
+    if (list.length > 10) list.length = 10;
+  }
+  save("history." + id, JSON.stringify(list));
+  if (lesson && lesson.id === id) renderHistoryPane();
 }
 function renderEmptyState() {
   const empty = get("result-empty");
@@ -554,6 +660,7 @@ function clearResult(resetExample = true) {
   get("result-empty").hidden = true;
   setStatus("");
   renderTargetPane();
+  renderHistoryPane();
   if (!pending) renderEmptyState();
   setResultTab("result");
 }
@@ -677,11 +784,6 @@ function renderResult(data, request) {
     renderTargetPane(data.expected, data.alternateResult ? data.result : null);
   }
   if (data.error) {
-    const recovery = /no such (table|column)/i.test(data.error)
-      ? "请在练习数据中核对表名和列名。"
-      : /syntax error|incomplete input|unrecognized token/i.test(data.error)
-        ? "请检查拼写、英文引号和逗号。"
-        : "";
     showPlan(null);
     tabSizes.result = "";
     if (activeResultTab === "result") get("result-size").textContent = "";
@@ -693,7 +795,10 @@ function renderResult(data, request) {
       locateBtn.textContent = "定位「" + lastErrorSpan.token + "」";
       locateBtn.hidden = false;
     }
-    setStatus((data.alternate ? "第一组已通过，第二组查询未完成。" : "查询未完成。") + data.error + (recovery ? " " + recovery : ""), "error");
+    const friendly = typeof diagnoseSqlError === "function" ? diagnoseSqlError(data.error, request.sql) : data.error;
+    const msg = (data.alternate ? "第一组已通过，第二组未通过：" : "") + friendly;
+    setStatus(msg, "error");
+    pushHistory(request.lessonId, request.fullSql ?? request.sql, "error", friendly.slice(0, 34));
     if (request.check && !isPlayground()) get("solution").hidden = false;
     return;
   }
@@ -704,13 +809,18 @@ function renderResult(data, request) {
   showResultTable(activeResult, alternateSource ? "第二组查询结果" : "查询结果", lesson.mode === "plan", diff);
   showPlan(data.alternatePlan || data.plan);
   if (!request.check || isPlayground()) {
-    const prefix = request.partial ? "已运行选中 SQL：" : "";
+    const prefix = request.cursorStmt
+      ? "已运行第 " + request.cursorStmt.index + "/" + request.cursorStmt.total + " 条语句："
+      : request.partial ? "已运行选中 SQL：" : "";
     if (data.note) {
       setStatus(prefix + data.note);
+      pushHistory(request.lessonId, request.fullSql ?? request.sql, "ok", data.note.slice(0, 34));
       return;
     }
     const count = data.result.rows.length;
-    setStatus(prefix + (data.result.limited ? "查询已显示前 100 行。" : count ? "查询返回 " + count + " 行。" : "查询完成，没有匹配的行。"));
+    const msg = prefix + (data.result.limited ? "查询已显示前 100 行。" : count ? "查询返回 " + count + " 行。" : "查询完成，没有匹配的行。");
+    setStatus(msg);
+    pushHistory(request.lessonId, request.fullSql ?? request.sql, "ok", count + " 行");
     return;
   }
   get("solution").hidden = false;
@@ -718,12 +828,15 @@ function renderResult(data, request) {
     save("passed." + lesson.id, "1");
     navigation();
     setStatus("答案正确，两组数据均通过。", "good");
+    pushHistory(request.lessonId, request.fullSql ?? request.sql, "pass", "核对通过");
     return;
   }
   const jump = get("compare-jump");
   jump.textContent = "对照" + targetCaption() + " →";
   jump.hidden = false;
-  setStatus((data.alternate ? "第一组已通过。请对照第二组数据。" : "") + data.feedback, "error");
+  const failMsg = (data.alternate ? "第一组已通过。请对照第二组数据。" : "") + data.feedback;
+  setStatus(failMsg, "error");
+  pushHistory(request.lessonId, request.fullSql ?? request.sql, "error", data.feedback.slice(0, 34));
 }
 function rotateWorkers() {
   if (!standbyWorker) return;
@@ -819,7 +932,7 @@ function ensureWorker() {
   }
   if (!standbyWorker) standbyWorker = createWorker(true);
 }
-function runQuery(check, example = false) {
+function runQuery(check, example = false, cursorOnly = false) {
   if (pending) return;
   if (editorApi && editorApi.closeAutocomplete) editorApi.closeAutocomplete();
   if (example) {
@@ -844,6 +957,7 @@ function runQuery(check, example = false) {
   let sql = fullSql;
   let partial = false;
   let partialOffset = 0;
+  let cursorStmt = null;
   if (!check && editorEl.selectionEnd > editorEl.selectionStart) {
     const selectedText = fullSql.slice(editorEl.selectionStart, editorEl.selectionEnd);
     const stripped = selectedText.replace(/^(?:\s|;|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)+/, "");
@@ -852,10 +966,36 @@ function runQuery(check, example = false) {
       partial = true;
       partialOffset = editorEl.selectionStart;
     }
+  } else if (!check && typeof extractStatementAtCursor === "function") {
+    const stmt = extractStatementAtCursor(fullSql, editorEl.selectionStart);
+    const autoCursor = !isPlayground() && lesson.mode !== "mutate" && lesson.mode !== "plan";
+    if (stmt && stmt.total > 1 && (cursorOnly || autoCursor)) {
+      sql = stmt.text;
+      partial = true;
+      partialOffset = stmt.start;
+      cursorStmt = { index: stmt.index, total: stmt.total };
+    }
   }
-  pending = { sql, lessonId: lesson.id, check, example: false, useAlternate: alternateSource, partial, partialOffset, fullSql };
+  pending = {
+    sql,
+    lessonId: lesson.id,
+    check,
+    example: false,
+    useAlternate: alternateSource,
+    partial,
+    partialOffset,
+    cursorStmt,
+    fullSql,
+    customTables: customTablePayload()
+  };
   setControls();
-  setStatus(check ? (isPlayground() ? "正在分析执行计划…" : "正在检查答案…") : partial ? "正在运行选中 SQL…" : "正在执行查询…");
+  setStatus(
+    check
+      ? (isPlayground() ? "正在分析执行计划…" : "正在检查答案…")
+      : cursorStmt
+        ? "正在运行光标所在第 " + cursorStmt.index + " 条语句…"
+        : partial ? "正在运行选中 SQL…" : "正在执行查询…"
+  );
   ensureWorker();
   if (ready) dispatch();
 }
@@ -870,7 +1010,7 @@ function updateModeUI(item) {
   checkBtn.querySelector("span").textContent = pg ? "查看计划" : "检查答案";
   checkBtn.title = pg ? "执行前置语句并分析最后一条查询的执行计划" : "在两组数据上核对答案";
   if (pg) {
-    badge.textContent = "自由沙箱 · 全部 5 张表";
+    badge.textContent = "自由沙箱 · 全部 " + Object.keys(allTables()).length + " 张表";
     badge.hidden = false;
   } else if (item.mode === "mutate") {
     badge.textContent = "可写沙箱 · 每次重置";
@@ -934,6 +1074,7 @@ function selectLesson(item, focus) {
     editorApi.refresh();
   }
   updateModeUI(item);
+  if (pg) renderPlaygroundSchemas();
   updateSourceOptions();
   const defaultTable = (item.tables && item.tables[0]) || (item.example.includes("FROM classes") ? "classes" : "students");
   sourceData(defaultTable, false);
@@ -971,6 +1112,12 @@ get("check-shortcut").textContent = isMac ? "⇧⌘↵" : "Ctrl⇧↵";
 get("tab-result").addEventListener("click", () => setResultTab("result"));
 get("tab-target").addEventListener("click", () => setResultTab("target"));
 get("tab-example").addEventListener("click", () => setResultTab("example"));
+get("tab-history").addEventListener("click", () => setResultTab("history"));
+get("clear-history").addEventListener("click", () => {
+  removeSaved("history." + lesson.id);
+  renderHistoryPane();
+  setResultTab("result");
+});
 get("compare-jump").addEventListener("click", () => setResultTab("target"));
 get("locate-error").addEventListener("click", () => {
   if (lastErrorSpan && editorApi) editorApi.selectRange(lastErrorSpan.start, lastErrorSpan.end);
@@ -1037,17 +1184,23 @@ function handleResetProgress() {
   for (const item of lessons) {
     memory.delete("passed." + item.id);
     memory.delete("draft." + item.id);
+    memory.delete("history." + item.id);
     try {
       localStorage.removeItem(storagePrefix + "passed." + item.id);
       localStorage.removeItem(storagePrefix + "draft." + item.id);
+      localStorage.removeItem(storagePrefix + "history." + item.id);
     } catch {}
   }
   memory.delete("draft." + playgroundMode.id);
+  memory.delete("history." + playgroundMode.id);
   memory.delete("lesson");
   try {
     localStorage.removeItem(storagePrefix + "draft." + playgroundMode.id);
+    localStorage.removeItem(storagePrefix + "history." + playgroundMode.id);
     localStorage.removeItem(storagePrefix + "lesson");
   } catch {}
+  customTables.clear();
+  renderPlaygroundSchemas();
   if (location.hash === "#" + lessons[0].id) selectLesson(lessons[0], true);
   else location.hash = lessons[0].id;
 }
@@ -1354,10 +1507,72 @@ window.addEventListener("pagehide", flushDraft);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) flushDraft();
 });
+async function importCsvFile(file) {
+  if (!file || typeof SqlPracticeKit === "undefined" || typeof SqlPracticeKit.parseCsvToTable !== "function") return;
+  try {
+    const text = await file.text();
+    if (!isPlayground()) selectLesson(playgroundMode, false);
+    const tbl = SqlPracticeKit.parseCsvToTable(text, file.name, Object.keys(allTables()));
+    customTables.set(tbl.name, tbl);
+    renderPlaygroundSchemas();
+    updateSourceOptions();
+    sourceData(tbl.name, alternateSource);
+    const ed = get("editor");
+    ed.value = "SELECT * FROM " + tbl.name + " LIMIT 20;";
+    ed.dispatchEvent(new Event("input", { bubbles: true }));
+    if (editorApi) editorApi.refresh();
+    runQuery(false);
+    if (tbl.truncated) {
+      setStatus("已导入表 " + tbl.name + "（超过 5000 行，已截取前 5000 行）。");
+    }
+  } catch (err) {
+    setStatus(err.message || "CSV 解析失败，请检查文件格式。", "error");
+  }
+}
+get("csv-import-btn").addEventListener("click", () => get("csv-file-input").click());
+get("csv-file-input").addEventListener("change", event => {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (file) importCsvFile(file);
+});
+{
+  const appEl = document.querySelector(".training-app");
+  let dragDepth = 0;
+  const setDropHighlight = on => {
+    document.body.classList.toggle("is-drop-target", on);
+  };
+  appEl.addEventListener("dragenter", event => {
+    if (!event.dataTransfer?.types?.includes("Files")) return;
+    event.preventDefault();
+    dragDepth++;
+    setDropHighlight(true);
+  });
+  appEl.addEventListener("dragover", event => {
+    if (!event.dataTransfer?.types?.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  });
+  appEl.addEventListener("dragleave", () => {
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) setDropHighlight(false);
+  });
+  appEl.addEventListener("drop", event => {
+    dragDepth = 0;
+    setDropHighlight(false);
+    const file = Array.from(event.dataTransfer?.files || []).find(f => /\.(?:csv|tsv|txt)$/i.test(f.name));
+    if (!file) return;
+    event.preventDefault();
+    importCsvFile(file);
+  });
+}
 get("editor").addEventListener("keydown", event => {
-  if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !event.isComposing) {
+  if (event.isComposing) return;
+  if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
     event.preventDefault();
     runQuery(event.shiftKey);
+  } else if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key === "Enter") {
+    event.preventDefault();
+    runQuery(false, false, true);
   }
 });
 window.addEventListener("storage", event => {
@@ -1367,10 +1582,13 @@ window.addEventListener("storage", event => {
 });
 editorApi = typeof initializeSqlEditor === "function"
   ? initializeSqlEditor(get("editor"), {
-      getSchema: () => ({
-        tables,
-        activeTables: lesson?.tables || Object.keys(tables)
-      })
+      getSchema: () => {
+        const tblMap = allTables();
+        return {
+          tables: tblMap,
+          activeTables: isPlayground() ? Object.keys(tblMap) : (lesson?.tables || Object.keys(tables))
+        };
+      }
     })
   : null;
 const initial = resolveHashTarget(location.hash)

@@ -618,6 +618,141 @@ function formatSql(sql) {
   return out.trimEnd();
 }
 
+function diagnoseSqlError(rawError, sql = "") {
+  const msg = String(rawError || "").trim();
+  if (!msg) return "";
+  if (/^[\u4e00-\u9fa5]/.test(msg)) return msg;
+
+  const colMatch = msg.match(/no such column:\s*([^\s,;)]+)/i);
+  if (colMatch) {
+    const col = colMatch[1].replace(/^["'`]|["'`]$/g, "");
+    if (/[^\x00-\x7f]/.test(col)) {
+      return "未找到列「" + col + "」。如果它是文本条件值，请放到英文单引号里（例如 '" + col + "'）；如果是字段名，请核对「输入数据」中的列名。";
+    }
+    return "未找到列「" + col + "」，请核对「输入数据」中的字段名，以及联表时是否使用了正确的表别名。";
+  }
+
+  const tblMatch = msg.match(/no such table:\s*([^\s,;)]+)/i);
+  if (tblMatch) {
+    const tbl = tblMatch[1].replace(/^["'`]|["'`]$/g, "");
+    return "未找到数据表「" + tbl + "」，请核对「输入数据」标签栏中当前可用的表名。";
+  }
+
+  const ambMatch = msg.match(/ambiguous column name:\s*([^\s,;)]+)/i);
+  if (ambMatch) {
+    const col = ambMatch[1];
+    return "列名「" + col + "」在多张联表中同时存在而产生歧义，请加上表名或别名前缀（例如 s." + col + "）。";
+  }
+
+  if (/misuse of aggregate/i.test(msg)) {
+    return "聚合函数（COUNT / AVG / SUM 等）不能直接写在 WHERE 里；分组后筛选请改用 HAVING，或在 CTE / 子查询外层过滤。";
+  }
+  if (/misuse of window function/i.test(msg)) {
+    return "窗口函数（OVER ...）不能直接写在 WHERE 里，请先放进 CTE（WITH ...）或子查询再外层筛选。";
+  }
+
+  const nearMatch = msg.match(/near\s+"([^"]+)":\s*syntax error/i);
+  if (nearMatch || /syntax error/i.test(msg)) {
+    const tok = nearMatch ? nearMatch[1] : "";
+    if (/[，；（）‘’“”]/.test(tok) || /[，；（）‘’“”]/.test(sql)) {
+      return "语法错误（在 \"" + (tok || "全角符号") + "\" 附近）：SQL 逗号、分号、括号和单引号必须使用英文半角符号。";
+    }
+    if (/^FROM$/i.test(tok) && /,\s*FROM\b/i.test(sql)) {
+      return "语法错误（在 \"FROM\" 附近）：SELECT 列表末尾多写了一个英文逗号，请删除 FROM 前的逗号。";
+    }
+    return tok
+      ? "语法错误（在 \"" + tok + "\" 附近），请检查关键字拼写、逗号分隔、引号和括号配对。"
+      : "SQL 语法有误，请检查关键字拼写、逗号分隔与括号配对。";
+  }
+
+  if (/incomplete input|unrecognized token/i.test(msg)) {
+    return "SQL 语句未闭合或包含非法字符，请检查是否漏写了结束英文单引号 '、右括号 ) 或误用了中文符号。";
+  }
+  if (/UNION.*same number of result columns/i.test(msg)) {
+    return "UNION / UNION ALL 上下两段查询返回的列数必须完全一致。";
+  }
+  const fnMatch = msg.match(/no such function:\s*([^\s,;)]+)/i);
+  if (fnMatch) {
+    return "SQLite 不支持函数「" + fnMatch[1] + "」，请核对函数拼写（常用日期处理可用 strftime）。";
+  }
+  const uniqueMatch = msg.match(/(?:UNIQUE|PRIMARY KEY) constraint failed(?::\s*(.+))?/i);
+  if (uniqueMatch) {
+    return "写入违反唯一性（UNIQUE / 主键）约束" + (uniqueMatch[1] ? "（" + uniqueMatch[1] + "）" : "") + "，该键值已存在。";
+  }
+  const notNullMatch = msg.match(/NOT NULL constraint failed(?::\s*(.+))?/i);
+  if (notNullMatch) {
+    return "写入违反非空（NOT NULL）约束" + (notNullMatch[1] ? "（" + notNullMatch[1] + "）" : "") + "，必填字段不能为空。";
+  }
+  if (/FOREIGN KEY constraint failed/i.test(msg)) {
+    return "违反外键（REFERENCES）约束：引用的主表编号不存在，或该记录仍被其他表引用。";
+  }
+  if (/CHECK constraint failed/i.test(msg)) {
+    return "写入违反 CHECK 检查约束，请确认字段值满足建表时的条件。";
+  }
+  const existsMatch = msg.match(/(?:table|index)\s+([^\s]+)\s+already exists/i);
+  if (existsMatch) {
+    return "对象「" + existsMatch[1] + "」已存在，请换一个名称或检查重复的 CREATE 语句。";
+  }
+  if (/within a transaction/i.test(msg)) {
+    return "当前已有未结束的事务，请先执行 COMMIT 或 ROLLBACK 再开启新事务。";
+  }
+  if (/no transaction is active/i.test(msg)) {
+    return "当前没有进行中的事务，请先用 BEGIN 开启事务后再提交或回滚。";
+  }
+  const subColMatch = msg.match(/sub-select returns (\d+) columns - expected (\d+)/i);
+  if (subColMatch) {
+    return "子查询返回了 " + subColMatch[1] + " 列，但外层仅允许 " + subColMatch[2] + " 列。";
+  }
+  if (/ORDER BY term out of range/i.test(msg)) {
+    return "ORDER BY 使用的列序号超出了当前 SELECT 的结果列数。";
+  }
+  if (/readonly database/i.test(msg)) {
+    return "练习数据为只读模式，本课仅支持 SELECT / WITH 查询读取。";
+  }
+  return msg;
+}
+
+function extractStatementAtCursor(sql, caretPos = 0) {
+  if (!sql || !sql.trim()) return null;
+  const splitRe = new RegExp(SQL_COMMENT_STRING_RE.source + "|;", "g");
+  const rawChunks = [];
+  let chunkStart = 0;
+  for (const match of sql.matchAll(splitRe)) {
+    if (match[0] === ";") {
+      rawChunks.push({ rawStart: chunkStart, rawEnd: match.index + 1, endNoSemi: match.index });
+      chunkStart = match.index + 1;
+    }
+  }
+  if (chunkStart <= sql.length) {
+    rawChunks.push({ rawStart: chunkStart, rawEnd: sql.length, endNoSemi: sql.length });
+  }
+
+  const stmts = [];
+  for (const chunk of rawChunks) {
+    const body = sql.slice(chunk.rawStart, chunk.endNoSemi);
+    const cleaned = body.replace(/(?:--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)/g, " ").trim();
+    if (!cleaned) continue;
+    const leadWs = body.search(/\S/);
+    const trailMatch = body.match(/\s*$/);
+    const start = chunk.rawStart + (leadWs >= 0 ? leadWs : 0);
+    const end = chunk.endNoSemi - (trailMatch ? trailMatch[0].length : 0);
+    stmts.push({ rawStart: chunk.rawStart, rawEnd: chunk.rawEnd, start, end, text: sql.slice(start, end) });
+  }
+  if (stmts.length === 0) return null;
+
+  const pos = Math.max(0, Math.min(sql.length, Number.isInteger(caretPos) ? caretPos : 0));
+  let chosenIdx = stmts.findIndex(s => pos >= s.start && pos <= s.rawEnd);
+  if (chosenIdx < 0) {
+    for (let i = stmts.length - 1; i >= 0; i--) {
+      if (stmts[i].start <= pos) { chosenIdx = i; break; }
+    }
+  }
+  if (chosenIdx < 0) chosenIdx = 0;
+  const chosen = stmts[chosenIdx];
+  return { start: chosen.start, end: chosen.end, text: chosen.text, index: chosenIdx + 1, total: stmts.length };
+}
+
+
 function initializeSqlEditor(textarea, options = {}) {
   const getSchema = typeof options.getSchema === "function" ? options.getSchema : () => null;
   const shell = document.createElement("div");

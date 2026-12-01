@@ -21,10 +21,10 @@
 ## 核心特性
 
 - **Apple 极简三栏工作台**：左栏章节目录支持平滑折叠与键盘跳转，中栏聚焦题目讲解、正反对照与实时数据表浏览，右栏为编辑器与结果对照区；原生支持浅/深色主题切换、全屏专注模式、4×2 对称语法速查弹窗与本地进度自动保存。
-- **IDE 手感零依赖 SQL 编辑器**：自研轻量编辑器内核，支持 4 级语义着色（关键字、函数、字面量/标识符、注释）、当前行高亮、括号匹配、上下文智能补全（`Ctrl+Space` 及 `alias.` 触发，覆盖表名/别名/字段/CTE/函数）、选中文本片段执行、`formatSql` 自动格式化、自动配对与浏览器原生撤销栈（`⌘Z` / `Ctrl+Z`）。
-- **双数据集严谨判题与差异高亮**：每道查询题内置两组独立数据集（Group 1 / Group 2）交叉校验，从机制上防止硬编码蒙混过关；未通过时在结果表中精确高亮多余行与差异列，同时提供「对照两种写法」、常见误区提示、思考问答以及 MySQL / PostgreSQL 方言差异说明。
-- **隔离可写沙箱与执行计划分析**：后半程课程支持真正的 `INSERT`、`UPDATE`、`DELETE`、`CREATE TABLE` 约束校验与 `BEGIN / ROLLBACK / COMMIT` 事务沙箱（含未关闭事务自动检测），并在索引专题内集成 `EXPLAIN QUERY PLAN` 扫描路径可视化与 SARGable 索引命中验证。
-- **自由演练场与离线实战包**：`#playground` 演练场开放全部 5 张关联表与即用型联查/计划模板；顶栏 `···` 工具菜单支持一键导出当前 `.sql` 脚本，以及打包导出零依赖的本机练习包 `sql-practice-kit.zip`（含完整建表与初始化数据）。
+- **IDE 手感零依赖 SQL 编辑器**：自研轻量编辑器内核，支持 4 级语义着色、当前行高亮、括号匹配、上下文智能补全（`Ctrl+Space` 及 `alias.` 触发）、选区/按光标运行单条语句（`Alt+↵`）、`formatSql` 自动格式化、自动配对、可拖拽高度分隔条（双击复位）与原生撤销栈（`⌘Z` / `Ctrl+Z`）。
+- **双数据集严谨判题与中文报错诊断**：每道查询题内置两组独立数据集交叉校验，未通过时高亮多余行与差异列；内置 SQLite 常见报错智能中文诊断（如漏加单引号、字段重名、中文标点、聚合/窗口误用在 `WHERE`、约束冲突等）并支持一键定位出错位置。
+- **隔离可写沙箱、执行计划与运行历史**：后半程课程支持 `INSERT/UPDATE/DELETE/CREATE TABLE` 与 `BEGIN/ROLLBACK/COMMIT` 事务沙箱、`EXPLAIN QUERY PLAN` 索引命中验证，并自动保留每课最近 10 次执行快照（`运行历史` 标签一键恢复）。
+- **自由演练场（支持导入本地 CSV）与离线包**：`#playground` 开放全部 5 张关联表与即用型模板，支持点击按钮或直接拖入本地 `.csv`/`.tsv` 文件在浏览器沙箱自动推断类型建表并接入自动补全；支持导出 `.sql` 与离线 `sql-practice-kit.zip` 本机实战包。
 
 ## 内置数据模型
 
@@ -100,7 +100,8 @@ teachers.manager_id ──> teachers.id  （自关联组织层级）
 
 | 快捷键 / 交互 | 功能说明 |
 | --- | --- |
-| `⌘↵` / `Ctrl+↵` | 运行查询（若编辑器内选中文本，仅执行当前选中 SQL 片段） |
+| `⌘↵` / `Ctrl+↵` | 运行查询（选中文本时执行选区；单条查询题多语句时自动跑光标所在句） |
+| `Alt+↵` | 仅运行当前光标所在的那一条 SQL 语句 |
 | `⇧⌘↵` / `Ctrl+⇧+↵` | 检查答案（在自由演练场模式下直接运行 `EXPLAIN QUERY PLAN` 查看计划） |
 | `Ctrl+Space` 或输入 `alias.` | 唤起上下文智能补全（结合 `FROM` / `JOIN` 别名、CTE 与 SQL 函数） |
 | `⇧⌥F` / `Ctrl+Shift+F` | 规范化排版格式化当前 SQL |
@@ -127,7 +128,7 @@ teachers.manager_id ──> teachers.id  （自关联组织层级）
 | [sql-kit.js](sql-kit.js) | 纯 JS CRC32 + ZIP 打包器，导出 `.sql` 脚本与离线 `sql-practice-kit.zip` 实战包 |
 | [vendor/sql.js-1.17.0/](vendor/sql.js-1.17.0/) | 本地 SQLite 3.54.1 WebAssembly 运行时与许可协议文件 |
 | [scripts/sync-version.cjs](scripts/sync-version.cjs) | 静态资源 SHA-256 缓存指纹同步与校验脚本 |
-| [tests/sql-course.test.cjs](tests/sql-course.test.cjs) | 19 项自动化单元测试（覆盖 32 课正反判题、沙箱隔离、计划校验、ZIP 打包与编辑器引擎） |
+| [tests/sql-course.test.cjs](tests/sql-course.test.cjs) | 23 项自动化单元测试（覆盖 32 课正反判题、沙箱隔离、中文诊断、按光标拆句、CSV 导入、ZIP 打包与编辑器） |
 | [.github/workflows/pages.yml](.github/workflows/pages.yml) | GitHub Actions 自动校验并打包 `_site/` 发布至 GitHub Pages |
 
 ## 本地开发、校验与部署
@@ -145,7 +146,7 @@ npm run dev
 # 3. 修改 CSS/JS 后刷新 index.html 中的 ?v= 静态缓存指纹
 npm run sync-version
 
-# 4. 运行完整校验（缓存指纹一致性 + JS 语法检查 + 19 项单元测试）
+# 4. 运行完整校验（缓存指纹一致性 + JS 语法检查 + 23 项单元测试）
 npm run verify
 ```
 
@@ -153,7 +154,7 @@ npm run verify
 
 1. **补充数据模型**：如引入新表，请在 [data.js](data.js) 同时完善 `tables[name].rows`（第一组数据）与 `alternateRows[name]`（第二组数据），并在 `tableRelations` 中补充外键关联。
 2. **编写课节配置**：在 [lessons.js](lessons.js) 中新增课节对象，确保示例 `example` 不直接通过判题、标准答案 `solution` 在两组数据集上均可稳定通过，且对照写法 `comparison.sql` 能与 `example` 形成清晰教学对比。
-3. **验证与同步**：运行 `npm run sync-version && npm run verify`，19 项自动化测试会自动核对全量课节的示例、答案与版本指纹。
+3. **验证与同步**：运行 `npm run sync-version && npm run verify`，23 项自动化测试会自动核对全量课节的示例、答案与版本指纹。
 
 ### 自动部署说明
 

@@ -8,13 +8,13 @@
   <meta name="theme-color" id="theme-color" content="#ffffff">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <script>try { if (localStorage.getItem("pursuing-coding.sql-basics.v1.theme") === "dark") { document.documentElement.dataset.theme = "dark"; document.getElementById("theme-color").content = "#161618"; } if (localStorage.getItem("pursuing-coding.sql-basics.v1.rail") === "collapsed") { document.documentElement.dataset.rail = "collapsed"; } } catch {}</script>
-  <link rel="stylesheet" href="./course.css?v=b1b818d3af99">
-  <link rel="stylesheet" href="./sql-editor.css?v=b1b818d3af99">
-  <script defer src="./data.js?v=b1b818d3af99"></script>
-  <script defer src="./lessons.js?v=b1b818d3af99"></script>
-  <script defer src="./sql-kit.js?v=b1b818d3af99"></script>
-  <script defer src="./sql-editor.js?v=b1b818d3af99"></script>
-  <script defer src="./course.js?v=b1b818d3af99"></script>
+  <link rel="stylesheet" href="./course.css?v=77e8d4591981">
+  <link rel="stylesheet" href="./sql-editor.css?v=77e8d4591981">
+  <script defer src="./data.js?v=77e8d4591981"></script>
+  <script defer src="./lessons.js?v=77e8d4591981"></script>
+  <script defer src="./sql-kit.js?v=77e8d4591981"></script>
+  <script defer src="./sql-editor.js?v=77e8d4591981"></script>
+  <script defer src="./course.js?v=77e8d4591981"></script>
 </head>
 <body>
   <a class="skip" href="#editor">跳到查询编辑器</a>
@@ -74,6 +74,8 @@
                 <button type="button" class="pg-tpl-btn" data-pg-template="join">三表选课成绩单</button>
                 <button type="button" class="pg-tpl-btn" data-pg-template="window">各班前两名排名</button>
                 <button type="button" class="pg-tpl-btn" data-pg-template="index">建索引看执行计划</button>
+                <button type="button" id="csv-import-btn" class="pg-tpl-btn pg-import-btn">+ 导入本地 CSV</button>
+                <input type="file" id="csv-file-input" accept=".csv,.tsv,.txt" hidden>
               </div>
               <div id="pg-schema-list" class="pg-schema-list"></div>
             </section>
@@ -127,6 +129,7 @@
                 <button type="button" id="tab-result" class="seg-btn" role="tab" aria-selected="true" aria-controls="pane-result">查询结果</button>
                 <button type="button" id="tab-target" class="seg-btn" role="tab" aria-selected="false" aria-controls="pane-target">预期输出</button>
                 <button type="button" id="tab-example" class="seg-btn" role="tab" aria-selected="false" aria-controls="pane-example" hidden>示例对照</button>
+                <button type="button" id="tab-history" class="seg-btn" role="tab" aria-selected="false" aria-controls="pane-history" hidden>运行历史</button>
               </div>
               <div class="toolbar-meta">
                 <span id="result-size" class="meta"></span>
@@ -181,6 +184,13 @@
                   <h3 class="plan-title">执行计划（EXPLAIN QUERY PLAN）</h3>
                   <div id="example-plan-output"></div>
                 </div>
+              </div>
+              <div id="pane-history" role="tabpanel" aria-labelledby="tab-history" hidden>
+                <div class="history-head">
+                  <span id="history-count" class="meta"></span>
+                  <button type="button" id="clear-history" class="text-action">清空历史</button>
+                </div>
+                <div id="history-list" class="history-list"></div>
               </div>
             </div>
           </section>
@@ -287,6 +297,7 @@ WHERE exam_date &gt;= '2026-04-01'
             <h3 id="shortcuts-ref-title">快捷键与高效操作（点击输入表列名可直接插入）</h3>
             <ul class="shortcut-grid">
               <li><span>运行全部 / 选中语句</span><span><kbd>⌘/Ctrl</kbd>+<kbd>↵</kbd></span></li>
+              <li><span>运行光标所在语句</span><span><kbd>Alt</kbd>+<kbd>↵</kbd></span></li>
               <li><span>检查答案 / 查看计划</span><span><kbd>⇧⌘/Ctrl⇧</kbd>+<kbd>↵</kbd></span></li>
               <li><span>触发上下文补全</span><span><kbd>Ctrl</kbd>+<kbd>Space</kbd></span></li>
               <li><span>格式化 SQL 代码</span><span><kbd>⇧⌥F</kbd> / <kbd>Ctrl⇧F</kbd></span></li>
@@ -294,6 +305,7 @@ WHERE exam_date &gt;= '2026-04-01'
               <li><span>缩进 / 反缩进</span><span><kbd>Tab</kbd> / <kbd>⇧Tab</kbd></span></li>
               <li><span>上下移动代码行</span><span><kbd>Alt</kbd>+<kbd>↑/↓</kbd></span></li>
               <li><span>切换课节 / 退出专注</span><span><kbd>Alt</kbd>+<kbd>←/→</kbd> · <kbd>Esc</kbd></span></li>
+              <li><span>导入本地 CSV（演练场）</span><span>拖入 / 按钮</span></li>
             </ul>
           </section>
         </div>

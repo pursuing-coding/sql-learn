@@ -503,3 +503,89 @@ test("playground mode supports isolated 5-table queries, writes and EXPLAIN QUER
     0
   );
 });
+
+test("diagnoseSqlError translates common SQLite errors into actionable Chinese tips", () => {
+  const scope = vm.createContext({
+    document: { createElement: () => ({}), body: { classList: { contains: () => false } } },
+    matchMedia: () => ({ matches: false }),
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: () => {},
+    performance: { now: () => 0 }
+  });
+  vm.runInContext(readFileSync(join(dir, "sql-editor.js"), "utf8"), scope, { filename: "sql-editor.js" });
+  const diagnose = vm.runInContext("diagnoseSqlError", scope);
+
+  assert.match(diagnose("no such column: 杭州", "SELECT * FROM students WHERE city = 杭州"), /英文单引号/);
+  assert.match(diagnose("ambiguous column name: id", "SELECT id FROM students JOIN classes"), /别名前缀/);
+  assert.match(diagnose("misuse of aggregate: COUNT()", "SELECT * FROM students WHERE COUNT(*) > 1"), /HAVING/);
+  assert.match(diagnose('near "，": syntax error', "SELECT name，city FROM students"), /英文半角符号/);
+  assert.match(diagnose('near "FROM": syntax error', "SELECT name, FROM students"), /多余|多写了一个英文逗号/);
+  assert.equal(diagnose("练习数据只供查询，请用 SELECT 读取。"), "练习数据只供查询，请用 SELECT 读取。");
+});
+
+test("extractStatementAtCursor splits multi-statement scripts and ignores comments/semicolons in strings", () => {
+  const scope = vm.createContext({
+    document: { createElement: () => ({}), body: { classList: { contains: () => false } } },
+    matchMedia: () => ({ matches: false }),
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: () => {},
+    performance: { now: () => 0 }
+  });
+  vm.runInContext(readFileSync(join(dir, "sql-editor.js"), "utf8"), scope, { filename: "sql-editor.js" });
+  const extract = vm.runInContext("extractStatementAtCursor", scope);
+
+  const script = "SELECT ';';\n-- mid\nSELECT name, city FROM students WHERE city = '杭州';\nSELECT COUNT(*) FROM classes;";
+  const secondIdx = script.indexOf("city = '杭州'");
+  const hit2 = extract(script, secondIdx);
+  assert.equal(hit2.index, 2);
+  assert.equal(hit2.total, 3);
+  assert.equal(hit2.text, "-- mid\nSELECT name, city FROM students WHERE city = '杭州'");
+
+  const hit3 = extract(script, script.length);
+  assert.equal(hit3.index, 3);
+  assert.equal(hit3.text, "SELECT COUNT(*) FROM classes");
+});
+
+test("parseCsvToTable infers schema types, handles quoted cells and avoids name collisions", () => {
+  const scope = vm.createContext({
+    Blob: class { constructor(parts) { this.parts = parts; } },
+    URL: { createObjectURL: () => "", revokeObjectURL() {} },
+    TextEncoder,
+    document: { createElement: () => ({ click() {}, remove() {} }), body: { append() {} } }
+  });
+  vm.runInContext(readFileSync(join(dir, "sql-kit.js"), "utf8"), scope, { filename: "sql-kit.js" });
+  const kit = vm.runInContext("SqlPracticeKit", scope);
+
+  const csv = '\uFEFFid,订单 金额,备注\r\n1,99.5,"含逗号, 描述"\r\n2,120,"双""引号"""\r\n3,,\r\n';
+  const tbl = kit.parseCsvToTable(csv, "students.csv", Object.keys(course.tables));
+  assert.equal(tbl.name, "students_2");
+  assert.deepEqual(Array.from(tbl.columns), ["id", "col_2", "col_3"]);
+  assert.match(tbl.schema, /"id" INTEGER/);
+  assert.match(tbl.schema, /"col_2" REAL/);
+  assert.match(tbl.schema, /"col_3" TEXT/);
+  assert.equal(tbl.rows.length, 3);
+  assert.equal(tbl.rows[0][2], "含逗号, 描述");
+  assert.equal(tbl.rows[1][2], '双"引号"');
+  assert.equal(tbl.rows[2][1], null);
+});
+
+test("playground evaluates queries against imported custom CSV tables in isolated DB", () => {
+  const scope = vm.createContext({
+    Blob: class { constructor(parts) { this.parts = parts; } },
+    URL: { createObjectURL: () => "", revokeObjectURL() {} },
+    TextEncoder,
+    document: { createElement: () => ({ click() {}, remove() {} }), body: { append() {} } }
+  });
+  vm.runInContext(readFileSync(join(dir, "sql-kit.js"), "utf8"), scope, { filename: "sql-kit.js" });
+  const kit = vm.runInContext("SqlPracticeKit", scope);
+  const tbl = kit.parseCsvToTable("item,qty,price\n笔记本,2,35\n机械键盘,1,299\n", "orders.csv", Object.keys(course.tables));
+
+  const res = course.evaluate({
+    lessonId: "__playground",
+    sql: "SELECT item, qty * price AS total FROM orders ORDER BY total DESC;",
+    check: false,
+    customTables: [tbl]
+  });
+  assert.equal(res.result.rows.length, 2);
+  assert.deepEqual(res.result.rows[0], ["机械键盘", 299]);
+});
