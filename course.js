@@ -490,6 +490,8 @@ function setResultTab(tab) {
   get("result-size").textContent = tab === "history" ? "" : (tabSizes[tab] || "");
   const heading = tab === "target" ? targetCaption() : tab === "example" ? "示例对照" : tab === "history" ? "运行历史" : "查询结果";
   get("result-heading").querySelector("span").textContent = heading;
+  const resultBody = get("results")?.querySelector(".result-body");
+  if (resultBody) resultBody.scrollTop = 0;
 }
 
 function readHistory(id) {
@@ -896,20 +898,11 @@ function createWorker(asStandby) {
         const fromExample = pending.example;
         renderResult(data, pending);
         if (fromExample) get("results").focus({ preventScroll: true });
-        if (fromExample || matchMedia("(max-width: 760px)").matches) {
+        if (matchMedia("(max-width: 760px)").matches) {
           const results = get("results");
-          const pane = get("practice-pane");
-          if (matchMedia("(max-width: 760px)").matches) {
-            const bounds = results.getBoundingClientRect();
-            if (bounds.top < 0 || bounds.top + Math.min(bounds.height, 180) > innerHeight) {
-              results.scrollIntoView({ block: "start" });
-            }
-          } else if (pane) {
-            const paneBounds = pane.getBoundingClientRect();
-            const bounds = results.getBoundingClientRect();
-            if (bounds.top < paneBounds.top || bounds.top + Math.min(bounds.height, 160) > paneBounds.bottom) {
-              pane.scrollTop += bounds.top - paneBounds.top - 12;
-            }
+          const bounds = results.getBoundingClientRect();
+          if (bounds.top < 0 || bounds.top + Math.min(bounds.height, 180) > innerHeight) {
+            results.scrollIntoView({ block: "start" });
           }
         }
         rotateWorkers();
@@ -1366,7 +1359,15 @@ function initEditorResizer() {
   const codePage = get("editor").closest(".code-page");
   if (!resizer || !codePage) return;
   const minHeight = 120;
-  const maxHeight = () => Math.max(360, Math.min(680, Math.round(window.innerHeight * 0.68)));
+  const maxHeight = () => {
+    const pane = get("practice-pane");
+    const editorPanel = codePage.closest(".editor-panel");
+    if (pane && editorPanel && pane.clientHeight > 0) {
+      const chrome = editorPanel.offsetHeight - codePage.offsetHeight;
+      return Math.max(160, Math.min(680, Math.floor(pane.clientHeight - chrome - 190)));
+    }
+    return Math.max(260, Math.min(620, Math.round(window.innerHeight * 0.58)));
+  };
   const clampHeight = px => Math.round(Math.min(maxHeight(), Math.max(minHeight, px)));
   const activeKey = () => document.body.classList.contains("is-focused") ? "focus-editor-height" : "editor-height";
   const syncAria = px => {
