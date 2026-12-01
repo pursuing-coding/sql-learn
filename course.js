@@ -1106,6 +1106,7 @@ function toggleTheme() {
   const dark = document.documentElement.dataset.theme !== "dark";
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   save("theme", dark ? "dark" : "light");
+  try { localStorage.setItem("pursuing-coding.theme", dark ? "dark" : "light"); } catch {}
   updateThemeLabel();
 }
 function bindTablistKeys(container) {
@@ -1625,6 +1626,12 @@ get("editor").addEventListener("keydown", event => {
   }
 });
 window.addEventListener("storage", event => {
+  if (event.key === "pursuing-coding.theme") {
+    document.documentElement.dataset.theme = event.newValue === "dark" ? "dark" : "light";
+    save("theme", event.newValue === "dark" ? "dark" : "light");
+    updateThemeLabel();
+    return;
+  }
   if (!event.key?.startsWith(storagePrefix)) return;
   memory.delete(event.key.slice(storagePrefix.length));
   if (event.key.startsWith(storagePrefix + "passed.")) navigation();
