@@ -46,7 +46,7 @@ html[data-theme="dark"] .sql-editor-shell {
 }
 .sql-ink { overflow: hidden; pointer-events: none; }
 .sql-editor-input {
-  resize: none; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
+  resize: none; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
   color: transparent; caret-color: var(--accent);
   -webkit-text-fill-color: transparent;
 }
@@ -88,7 +88,7 @@ html[data-theme="dark"] .sql-editor-shell {
 .sql-ac-popup {
   position: fixed; z-index: 30;
   min-width: 268px; max-width: min(360px, calc(100vw - 20px));
-  max-height: 244px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
+  max-height: 244px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
   padding: 4px; border-radius: 10px;
   border: 1px solid var(--rule);
   background: color-mix(in srgb, var(--card) 94%, transparent);

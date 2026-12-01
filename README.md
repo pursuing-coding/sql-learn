@@ -128,7 +128,7 @@ teachers.manager_id ──> teachers.id  （自关联组织层级）
 | [sql-kit.js](sql-kit.js) | 纯 JS CRC32 + ZIP 打包器，导出 `.sql` 脚本与离线 `sql-practice-kit.zip` 实战包 |
 | [vendor/sql.js-1.17.0/](vendor/sql.js-1.17.0/) | 本地 SQLite 3.54.1 WebAssembly 运行时与许可协议文件 |
 | [scripts/sync-version.cjs](scripts/sync-version.cjs) | 静态资源 SHA-256 缓存指纹同步与校验脚本 |
-| [tests/sql-course.test.cjs](tests/sql-course.test.cjs) | 23 项自动化单元测试（覆盖 32 课正反判题、沙箱隔离、中文诊断、按光标拆句、CSV 导入、ZIP 打包与编辑器） |
+| [tests/sql-course.test.cjs](tests/sql-course.test.cjs) | 24 项自动化单元测试（覆盖 32 课正反判题、沙箱隔离、中文诊断、按光标拆句、CSV 导入、滚动架构与编辑器） |
 | [.github/workflows/pages.yml](.github/workflows/pages.yml) | GitHub Actions 自动校验并打包 `_site/` 发布至 GitHub Pages |
 
 ## 本地开发、校验与部署
@@ -146,7 +146,7 @@ npm run dev
 # 3. 修改 CSS/JS 后刷新 index.html 中的 ?v= 静态缓存指纹
 npm run sync-version
 
-# 4. 运行完整校验（缓存指纹一致性 + JS 语法检查 + 23 项单元测试）
+# 4. 运行完整校验（缓存指纹一致性 + JS 语法检查 + 24 项单元测试）
 npm run verify
 ```
 
@@ -154,7 +154,7 @@ npm run verify
 
 1. **补充数据模型**：如引入新表，请在 [data.js](data.js) 同时完善 `tables[name].rows`（第一组数据）与 `alternateRows[name]`（第二组数据），并在 `tableRelations` 中补充外键关联。
 2. **编写课节配置**：在 [lessons.js](lessons.js) 中新增课节对象，确保示例 `example` 不直接通过判题、标准答案 `solution` 在两组数据集上均可稳定通过，且对照写法 `comparison.sql` 能与 `example` 形成清晰教学对比。
-3. **验证与同步**：运行 `npm run sync-version && npm run verify`，23 项自动化测试会自动核对全量课节的示例、答案与版本指纹。
+3. **验证与同步**：运行 `npm run sync-version && npm run verify`，24 项自动化测试会自动核对全量课节的示例、答案、滚动架构约束与版本指纹。
 
 ### 自动部署说明
 

@@ -589,3 +589,16 @@ test("playground evaluates queries against imported custom CSV tables in isolate
   assert.equal(res.result.rows.length, 2);
   assert.deepEqual(res.result.rows[0], ["机械键盘", 299]);
 });
+
+test("scroll architecture prevents nested vertical scrollbars and underline regressions", () => {
+  const courseCss = readFileSync(join(dir, "course.css"), "utf8");
+  const editorCss = readFileSync(join(dir, "sql-editor.css"), "utf8");
+  assert.equal(/underline/i.test(courseCss + "\n" + editorCss), false);
+  assert.match(courseCss, /@media\s*\(min-width:\s*761px\)[\s\S]*?\.training-app\s*\{[^}]*height:\s*100dvh;[^}]*overflow:\s*hidden;/);
+  assert.match(courseCss, /\.practice-pane\s*\{[^}]*overflow:\s*hidden;/);
+  assert.match(courseCss, /\.output-panel\s*\{[^}]*flex:\s*1\s+1\s+0;/);
+  assert.match(courseCss, /\.result-body\s*\{[^}]*overflow-y:\s*auto;[^}]*overscroll-behavior:\s*contain;/);
+  assert.match(courseCss, /\.table-scroll\s*\{[^}]*overflow-y:\s*hidden;/);
+  assert.match(courseCss, /\.editor-panel\s*\{[^}]*max-height:\s*calc\(100%\s*-\s*170px\);/);
+  assert.doesNotMatch(courseCss, /\.history-item pre\s*\{[^}]*overflow-y:\s*auto;/);
+});

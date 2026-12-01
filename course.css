@@ -139,6 +139,12 @@ html[data-theme="dark"] .menu-popover {
 .menu-sep { margin: 4px 6px; border: 0; border-top: 1px solid var(--hairline); }
 
 /* Desktop 3-pane workbench */
+@media (min-width: 761px) {
+  html, body { height: 100%; overflow: hidden; }
+  .training-app { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  .app-header { flex: none; position: relative; }
+  .lesson-layout { flex: 1 1 0; min-height: 0; height: auto; }
+}
 .lesson-layout {
   display: grid;
   grid-template-columns: clamp(206px,15.5vw,236px) minmax(0,1fr);
@@ -167,7 +173,7 @@ html[data-rail="collapsed"] .course-rail {
   .lesson-layout, .course-rail, .rail-toggle .rail-pane-fill { transition: none; }
 }
 #chapters {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
   padding: 6px 10px 18px;
 }
@@ -178,7 +184,6 @@ html[data-rail="collapsed"] .course-rail {
 .modal-body::-webkit-scrollbar,
 .cheat-card pre::-webkit-scrollbar,
 .history-list::-webkit-scrollbar,
-.history-item pre::-webkit-scrollbar,
 .table-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
 #chapters::-webkit-scrollbar-track,
 .learn-pane::-webkit-scrollbar-track,
@@ -187,7 +192,6 @@ html[data-rail="collapsed"] .course-rail {
 .modal-body::-webkit-scrollbar-track,
 .cheat-card pre::-webkit-scrollbar-track,
 .history-list::-webkit-scrollbar-track,
-.history-item pre::-webkit-scrollbar-track,
 .table-scroll::-webkit-scrollbar-track,
 #chapters::-webkit-scrollbar-corner,
 .learn-pane::-webkit-scrollbar-corner,
@@ -196,7 +200,6 @@ html[data-rail="collapsed"] .course-rail {
 .modal-body::-webkit-scrollbar-corner,
 .cheat-card pre::-webkit-scrollbar-corner,
 .history-list::-webkit-scrollbar-corner,
-.history-item pre::-webkit-scrollbar-corner,
 .table-scroll::-webkit-scrollbar-corner { background: transparent; }
 #chapters::-webkit-scrollbar-thumb,
 .learn-pane::-webkit-scrollbar-thumb,
@@ -205,7 +208,6 @@ html[data-rail="collapsed"] .course-rail {
 .modal-body::-webkit-scrollbar-thumb,
 .cheat-card pre::-webkit-scrollbar-thumb,
 .history-list::-webkit-scrollbar-thumb,
-.history-item pre::-webkit-scrollbar-thumb,
 .table-scroll::-webkit-scrollbar-thumb {
   background: var(--scroll-thumb);
   border-radius: 999px;
@@ -217,7 +219,6 @@ html[data-rail="collapsed"] .course-rail {
 .modal-body::-webkit-scrollbar-thumb:hover,
 .cheat-card pre::-webkit-scrollbar-thumb:hover,
 .history-list::-webkit-scrollbar-thumb:hover,
-.history-item pre::-webkit-scrollbar-thumb:hover,
 .table-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--scroll-thumb-hover);
 }
@@ -259,6 +260,7 @@ html[data-rail="collapsed"] .course-rail {
 .learn-pane {
   height: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--scroll-thumb) transparent;
   min-width: 0;
@@ -460,17 +462,21 @@ body.is-drop-target #playground-guide {
   background: var(--card);
   box-shadow: var(--shadow-card);
 }
-.editor-panel { flex: none; overflow: hidden; transition: border-color .15s ease, box-shadow .15s ease; }
+.editor-panel {
+  flex: none; display: flex; flex-direction: column;
+  max-height: calc(100% - 170px);
+  overflow: hidden; transition: border-color .15s ease, box-shadow .15s ease;
+}
 .editor-panel:focus-within {
   border-color: color-mix(in srgb, var(--accent) 44%, var(--rule));
   box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--accent) 13%, transparent), var(--shadow-card);
 }
-.editor-heading { justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; padding: 9px 12px 9px 16px; min-height: 40px; border-bottom: 1px solid var(--hairline); }
+.editor-heading { flex: none; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; padding: 9px 12px 9px 16px; min-height: 40px; border-bottom: 1px solid var(--hairline); }
 .editor-title-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .editor-title-group h2 { white-space: nowrap; }
 .mode-badge { font-size: .7rem; line-height: 1.3; padding: 2px 8px; border-radius: 999px; background: var(--wash); color: var(--accent); font-weight: 560; white-space: nowrap; flex-shrink: 0; }
 .editor-tools { gap: 8px; margin-left: auto; flex-shrink: 0; }
-.focus-task { display: none; border-bottom: 1px solid var(--hairline); padding: 7px 14px; background: var(--surface); font-size: .82rem; }
+.focus-task { flex: none; display: none; border-bottom: 1px solid var(--hairline); padding: 7px 14px; background: var(--surface); font-size: .82rem; }
 .is-focused .focus-task { display: block; }
 .focus-task summary { font-size: .76rem; font-weight: 600; color: var(--muted); }
 .focus-task p { margin-top: 5px; color: var(--ink); line-height: 1.6; }
@@ -478,7 +484,7 @@ body.is-drop-target #playground-guide {
 #focus, .primary, #check { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 #focus { font-size: .75rem; color: var(--muted); padding: 3px 7px; white-space: nowrap; }
 #focus svg, .primary svg, #check svg { width: 13px; height: 13px; flex-shrink: 0; }
-.code-page { height: var(--editor-height, clamp(220px, 35vh, 320px)); background: var(--editor-bg); }
+.code-page { flex: 0 1 auto; min-height: 100px; height: var(--editor-height, clamp(220px, 35vh, 320px)); background: var(--editor-bg); }
 body:not(.is-resizing) .code-page { transition: height .14s ease; }
 .pane-resizer {
   flex: none; height: 12px; margin: -12px 0;
@@ -497,7 +503,7 @@ body.is-resizing .pane-resizer::before {
 }
 .pane-resizer:focus-visible { outline: none; }
 body.is-resizing, body.is-resizing * { cursor: row-resize; user-select: none; }
-.query-actions { flex-wrap: wrap; gap: 8px; padding: 9px 12px; border-top: 1px solid var(--hairline); background: var(--card); }
+.query-actions { flex: none; flex-wrap: wrap; gap: 8px; padding: 9px 12px; border-top: 1px solid var(--hairline); background: var(--card); }
 .query-actions button { min-height: 32px; font-size: .82rem; white-space: nowrap; }
 .primary {
   background: linear-gradient(180deg, #1a86f5 0%, #0071e3 100%);
@@ -519,8 +525,9 @@ body.is-playground #check .icon-plan { display: block; }
 .action-links { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .text-action { color: var(--muted); padding: 4px 8px; }
 #hint {
+  flex: none;
   border-top: 1px solid var(--hairline); padding: 10px 14px; font-size: .84rem; background: var(--surface);
-  max-height: 112px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
+  max-height: 112px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
 }
 #hint p + p { color: var(--muted); margin-top: 4px; }
 
@@ -598,8 +605,7 @@ th.clickable-col:hover { background: var(--wash); }
 #plan-box, #example-plan-box { margin-top: 14px; }
 .plan-title { font-size: .77rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
 .meta { font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.table-scroll { max-width: 100%; overflow: auto; max-height: 320px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; background: var(--card); border: 1px solid var(--rule); border-radius: 10px; }
-.output-panel .table-scroll { max-height: none; overflow-x: auto; overflow-y: visible; }
+.table-scroll { max-width: 100%; overflow-x: auto; overflow-y: hidden; max-height: none; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; background: var(--card); border: 1px solid var(--rule); border-radius: 10px; }
 .table-scroll:focus-visible { outline-offset: -2px; }
 table { width: 100%; border-spacing: 0; font-size: .83rem; line-height: 1.55; font-variant-numeric: tabular-nums; }
 th, td { padding: 6px 11px; text-align: left; white-space: nowrap; }
@@ -679,7 +685,7 @@ th.col-diff { color: var(--bad); background: var(--bad-wash) !important; }
   margin: 0; padding: 7px 10px; border-radius: 7px;
   background: var(--editor-bg); border: 1px solid var(--hairline);
   font: .77rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
-  max-height: 120px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
 }
 
 /* Focus mode */
@@ -706,9 +712,9 @@ html[data-rail="collapsed"] .is-focused .lesson-layout,
   .workspace { display: flex; flex-direction: column; gap: 16px; height: auto; overflow: visible; padding: 14px 16px 32px; background: var(--rail); }
   .learn-pane, .practice-pane { display: contents; }
   .lesson-intro { order: 1; }
-  .editor-panel { order: 2; }
+  .editor-panel { order: 2; max-height: none; }
   .pane-resizer { display: none; }
-  .code-page { height: clamp(190px, 32vh, 260px); }
+  .code-page { height: clamp(190px, 32vh, 260px); flex: none; }
   .output-panel { order: 3; flex: 0 0 auto; min-height: 0; overflow: visible; padding: 11px 14px 14px; }
   #results > .panel-toolbar { padding: 0 0 10px; margin-bottom: 10px; }
   .result-body { overflow: visible; padding: 0; }
@@ -780,7 +786,7 @@ html[data-rail="collapsed"] .is-focused .lesson-layout,
 .modal-sub { margin-top: 2px; font-size: .78rem; color: var(--muted); }
 .modal-body {
   flex: 1 1 auto; min-height: 0;
-  overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
   padding: 16px 20px 24px;
 }
 .modal-body:focus { outline: none; }
@@ -809,7 +815,7 @@ html[data-rail="collapsed"] .is-focused .lesson-layout,
 .cheat-card h4 { margin: 0; font-size: .82rem; font-weight: 620; color: var(--ink); }
 .cheat-card pre {
   margin: 0; padding: 9px 11px; border-radius: 8px; background: var(--editor-bg); border: 1px solid var(--rule);
-  font: .76rem/1.55 var(--mono); white-space: pre; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
+  font: .76rem/1.55 var(--mono); white-space: pre; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
 }
 .cheat-card p { font-size: .76rem; color: var(--muted); line-height: 1.55; }
 .cheat-card p code { font: .9em var(--mono); padding: 1px 4px; border-radius: 4px; background: var(--card); white-space: normal; overflow-wrap: break-word; }

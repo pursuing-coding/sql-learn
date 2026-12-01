@@ -248,10 +248,11 @@ function sourceData(name, alternate = alternateSource) {
   alternateSource = alternate;
   const table = tblMap[sourceName];
   const rows = table.custom ? table.rows : (alternate ? alternateRows[sourceName] : table.rows);
+  const previewRows = table.custom && rows.length > 50 ? rows.slice(0, 50) : rows;
   get("sample-set").value = alternate ? "second" : "first";
-  get("result-group").textContent = table.custom ? "本地 CSV" : (alternate ? "第二组数据" : "第一组数据");
-  get("source-size").textContent = rows.length + " 行 · " + table.columns.length + " 列";
-  get("source-table").replaceChildren(tableView(table.columns, rows, table.label, table.labels, {
+  get("result-group").textContent = alternate ? "第二组数据" : "第一组数据";
+  get("source-size").textContent = (previewRows.length < rows.length ? "前 " + previewRows.length + " / " : "") + rows.length + " 行 · " + table.columns.length + " 列";
+  get("source-table").replaceChildren(tableView(table.columns, previewRows, table.label, table.labels, {
     onColumnClick: column => {
       if (editorApi) editorApi.insertText(column);
     }
