@@ -99,13 +99,13 @@ function extractSqlContext(sql) {
   const aliases = new Map();
   const ctes = new Set();
 
-  const cteRe = /(?:WITH(?:\s+RECURSIVE)?|,)\s*([a-z_][a-z_0-9]*)\s+AS\s*\(/gi;
+  const cteRe = /(?:WITH(?:\s+RECURSIVE)?|,)\s*([\p{L}_][\p{L}\p{N}_]*)\s+AS\s*\(/giu;
   for (const match of masked.matchAll(cteRe)) {
     const name = match[1];
     if (!SQL_WORD_SET.has(name.toUpperCase())) ctes.add(name);
   }
 
-  const refRe = /\b(?:FROM|JOIN|UPDATE|INTO)\s+([a-z_][a-z_0-9]*)(?:\s+(?:AS\s+)?([a-z_][a-z_0-9]*))?/gi;
+  const refRe = /\b(?:FROM|JOIN|UPDATE|INTO)\s+([\p{L}_][\p{L}\p{N}_]*)(?:\s+(?:AS\s+)?([\p{L}_][\p{L}\p{N}_]*))?/giu;
   for (const match of masked.matchAll(refRe)) {
     const tableName = match[1];
     if (!tableName || SQL_WORD_SET.has(tableName.toUpperCase())) continue;
@@ -134,7 +134,7 @@ function getSqlCompletions(sql, cursor, schema = null, manual = false) {
   const activeSet = new Set(schema.activeTables || allTableEntries.map(([name]) => name));
 
   // Case A: qualified dot completion (alias.col or table.col)
-  const dotMatch = before.match(/([a-z_][a-z_0-9]*)\.([a-z_0-9]*)$/i);
+  const dotMatch = before.match(/([\p{L}_][\p{L}\p{N}_]*)\.([\p{L}\p{N}_]*)$/iu);
   if (dotMatch) {
     const qualifier = dotMatch[1].toLowerCase();
     const prefix = dotMatch[2].toLowerCase();
@@ -162,7 +162,7 @@ function getSqlCompletions(sql, cursor, schema = null, manual = false) {
   }
 
   // Case B: general word completion
-  const wordMatch = before.match(/([a-z_][a-z_0-9]*)$/i);
+  const wordMatch = before.match(/([\p{L}_][\p{L}\p{N}_]*)$/iu);
   const prefixRaw = wordMatch ? wordMatch[1] : "";
   if (!manual && prefixRaw.length < 2) return null;
   const prefix = prefixRaw.toLowerCase();
@@ -466,14 +466,14 @@ const FORMAT_INDENT_CLAUSES = new Set(["AND", "OR"]);
 function formatSql(sql) {
   if (!sql || !sql.trim()) return sql;
   const rawTokens = [];
-  const tokenRe = /--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:''|[^'])*(?:'|$)|"(?:[^"]|"")*(?:"|$)|<=|>=|<>|!=|\|\||[(),.;=<>+\-*/]|[a-zA-Z_][a-zA-Z_0-9]*|\d+(?:\.\d+)?/g;
+  const tokenRe = /--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:''|[^'])*(?:'|$)|"(?:[^"]|"")*(?:"|$)|`(?:``|[^`])*(?:`|$)|\[[^\]]*(?:\]|$)|<=|>=|<>|!=|\|\||[(),.;=<>+\-*/%]|[\p{L}_][\p{L}\p{N}_]*|\d+(?:\.\d+)?/gu;
   for (const match of sql.matchAll(tokenRe)) {
     const text = match[0];
     let type = "sym";
     if (text.startsWith("--")) type = "line_comment";
     else if (text.startsWith("/*")) type = "block_comment";
-    else if (text.startsWith("'") || text.startsWith('"')) type = "string";
-    else if (/^[a-zA-Z_]/.test(text)) type = "word";
+    else if (text.startsWith("'") || text.startsWith('"') || text.startsWith("`") || text.startsWith("[")) type = "string";
+    else if (/^[\p{L}_]/u.test(text)) type = "word";
     else if (/^\d/.test(text)) type = "number";
     rawTokens.push({ type, text });
   }
@@ -654,15 +654,29 @@ function diagnoseSqlError(rawError, sql = "") {
   const nearMatch = msg.match(/near\s+"([^"]+)":\s*syntax error/i);
   if (nearMatch || /syntax error/i.test(msg)) {
     const tok = nearMatch ? nearMatch[1] : "";
-    if (/[，；（）‘’“”]/.test(tok) || /[，；（）‘’“”]/.test(sql)) {
+    const maskedSql = maskSqlCommentsAndStrings(sql || "");
+    if (/[，；（）‘’“”]/.test(tok) || /[，；（）‘’“”]/.test(maskedSql)) {
       return "语法错误（在 \"" + (tok || "全角符号") + "\" 附近）：SQL 逗号、分号、括号和单引号必须使用英文半角符号。";
     }
-    if (/^FROM$/i.test(tok) && /,\s*FROM\b/i.test(sql)) {
+    if (/^FROM$/i.test(tok) && /,\s*FROM\b/i.test(maskedSql)) {
       return "语法错误（在 \"FROM\" 附近）：SELECT 列表末尾多写了一个英文逗号，请删除 FROM 前的逗号。";
     }
     return tok
       ? "语法错误（在 \"" + tok + "\" 附近），请检查关键字拼写、逗号分隔、引号和括号配对。"
       : "SQL 语法有误，请检查关键字拼写、逗号分隔与括号配对。";
+  }
+
+  const valuesColsMatch = msg.match(/(\d+)\s+values?\s+for\s+(\d+)\s+columns?/i);
+  if (valuesColsMatch) {
+    return "INSERT 提供的值数量（" + valuesColsMatch[1] + "）与目标列数（" + valuesColsMatch[2] + "）不一致，请逐一核对列与值的顺序。";
+  }
+  const wrongArgsMatch = msg.match(/wrong number of arguments to function\s+([^\s(]+)/i);
+  if (wrongArgsMatch) {
+    return "函数「" + wrongArgsMatch[1] + "」的参数个数不正确，请核对语法速查中的函数用法。";
+  }
+  const indexMatch = msg.match(/no such index:\s*([^\s,;)]+)/i);
+  if (indexMatch) {
+    return "未找到索引「" + indexMatch[1] + "」。";
   }
 
   if (/incomplete input|unrecognized token/i.test(msg)) {
@@ -742,6 +756,12 @@ function extractStatementAtCursor(sql, caretPos = 0) {
 
   const pos = Math.max(0, Math.min(sql.length, Number.isInteger(caretPos) ? caretPos : 0));
   let chosenIdx = stmts.findIndex(s => pos >= s.start && pos <= s.rawEnd);
+  if (chosenIdx < 0) {
+    const nextIdx = stmts.findIndex(s => s.start > pos);
+    if (nextIdx > 0 && sql.slice(stmts[nextIdx - 1].rawEnd, pos).includes("\n")) {
+      chosenIdx = nextIdx;
+    }
+  }
   if (chosenIdx < 0) {
     for (let i = stmts.length - 1; i >= 0; i--) {
       if (stmts[i].start <= pos) { chosenIdx = i; break; }

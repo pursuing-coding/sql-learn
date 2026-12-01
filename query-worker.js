@@ -24,9 +24,10 @@ function database(SQL, alternate, options = {}) {
   if (Array.isArray(options.customTables)) {
     for (const tbl of options.customTables) {
       if (!tbl || !tbl.name || !tbl.schema || !Array.isArray(tbl.columns)) continue;
-      db.run('CREATE TABLE "' + tbl.name + '" (' + tbl.schema + ")");
+      const qName = '"' + String(tbl.name).replace(/"/g, '""') + '"';
+      db.run("CREATE TABLE " + qName + " (" + tbl.schema + ")");
       if (Array.isArray(tbl.rows) && tbl.rows.length > 0) {
-        const insert = db.prepare('INSERT INTO "' + tbl.name + '" VALUES (' + tbl.columns.map(() => "?").join(", ") + ")");
+        const insert = db.prepare("INSERT INTO " + qName + " VALUES (" + tbl.columns.map(() => "?").join(", ") + ")");
         try {
           for (const row of tbl.rows) insert.run(row);
         } finally {
@@ -349,7 +350,7 @@ function evaluatePlanQuery(lesson, sql, check, example, useAlternate) {
   const firstExpected = evaluatePlanQueryCase(lesson, lesson.solution, false);
   let feedback = difference(first.result, firstExpected.result, lesson.ordered);
   if (!feedback) {
-    const planMsg = checkPlanUsesIndex(first.plan, lesson.planTargetTable);
+    const planMsg = checkPlanUsesIndex(first.plan, lesson.planTargetTable, lesson);
     if (planMsg) feedback = "查询结果正确，但" + planMsg + "请改写 WHERE 条件以命中索引。";
   }
   if (feedback) {
@@ -361,7 +362,7 @@ function evaluatePlanQuery(lesson, sql, check, example, useAlternate) {
   catch (error) { return { error: error.message, alternate: true }; }
   feedback = difference(second.result, secondExpected.result, lesson.ordered);
   if (!feedback) {
-    const planMsg = checkPlanUsesIndex(second.plan, lesson.planTargetTable);
+    const planMsg = checkPlanUsesIndex(second.plan, lesson.planTargetTable, lesson);
     if (planMsg) feedback = "查询结果正确，但" + planMsg + "请改写 WHERE 条件以命中索引。";
   }
   if (feedback) {
@@ -404,7 +405,10 @@ function evaluatePlayground(sql, withPlan, useAlternate, customTables = []) {
     if (sqlList.length > 1) {
       runStatements(db, sqlList.slice(0, -1).join(";\n"));
     }
-    const lastSql = sqlList[sqlList.length - 1];
+    let lastSql = sqlList[sqlList.length - 1];
+    const leadMatch = lastSql.match(/^((?:\s|;|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*)(.*)$/s);
+    const cleanedTail = (leadMatch ? leadMatch[2] : lastSql).replace(/^EXPLAIN\s+(?:QUERY\s+PLAN\s+)?/i, "");
+    lastSql = (leadMatch ? leadMatch[1] : "") + cleanedTail;
     const firstToken = lastSql.replace(/^(?:\s|;|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)+/, "");
     if (!/^(SELECT|WITH|VALUES)\b/i.test(firstToken)) {
       throw new Error("最后一条请编写 SELECT / WITH 查询语句，以便查看执行计划。");

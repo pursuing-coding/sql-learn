@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Verify syntax, asset versions, and 19 tests
+      - name: Verify syntax, asset versions, and full test suite
         run: npm run verify
 
       - name: Check no underline regressions in CSS

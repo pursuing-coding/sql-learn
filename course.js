@@ -47,8 +47,8 @@ let alternateSource = false;
 const collapsedChapters = new Set();
 const isMac = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || "");
 const playgroundTemplates = {
-  join: "SELECT s.name AS 学生, c.title AS 班级, co.name AS 课程, e.grade AS 成绩\nFROM enrollments AS e\nJOIN students AS s ON s.id = e.student_id\nJOIN classes AS c ON c.id = s.class_id\nJOIN courses AS co ON co.id = e.course_id\nORDER BY e.grade DESC, s.id;",
-  window: "WITH ranked AS (\n  SELECT c.title AS 班级, s.name AS 姓名, s.score AS 成绩,\n    ROW_NUMBER() OVER (PARTITION BY s.class_id ORDER BY s.score DESC) AS 排名\n  FROM students AS s\n  JOIN classes AS c ON c.id = s.class_id\n  WHERE s.score IS NOT NULL\n)\nSELECT * FROM ranked WHERE 排名 <= 2;",
+  join: "SELECT s.name AS 学生, c.title AS 班级,\n  co.name AS 课程, e.grade AS 成绩\nFROM enrollments AS e\nJOIN students AS s ON s.id = e.student_id\nJOIN classes AS c ON c.id = s.class_id\nJOIN courses AS co ON co.id = e.course_id\nORDER BY e.grade DESC, s.id;",
+  window: "WITH ranked AS (\n  SELECT c.title AS 班级, s.name AS 姓名, s.score AS 成绩,\n    ROW_NUMBER() OVER (\n      PARTITION BY s.class_id ORDER BY s.score DESC\n    ) AS 排名\n  FROM students AS s\n  JOIN classes AS c ON c.id = s.class_id\n  WHERE s.score IS NOT NULL\n)\nSELECT * FROM ranked WHERE 排名 <= 2;",
   index: "CREATE INDEX idx_e_student_grade\n  ON enrollments(student_id, grade);\n\nSELECT student_id, course_id, grade\nFROM enrollments\nWHERE student_id = 1\nORDER BY grade DESC;"
 };
 const playgroundMode = {
@@ -94,6 +94,7 @@ function renderPlaygroundSchemas() {
       rm.addEventListener("click", () => {
         customTables.delete(name);
         renderPlaygroundSchemas();
+        updateModeUI(lesson);
         updateSourceOptions();
         if (sourceName === name) sourceData("students", alternateSource);
         else renderSourceTabs();
@@ -530,6 +531,7 @@ function renderHistoryPane() {
       const ed = get("editor");
       ed.value = entry.sql;
       ed.dispatchEvent(new Event("input", { bubbles: true }));
+      flushDraft();
       if (editorApi) editorApi.refresh();
       setResultTab("result");
       ed.focus();
@@ -623,14 +625,17 @@ function findErrorSpan(sql, errorMsg) {
   else if (missingMatch) token = missingMatch[1];
   if (!token) return null;
 
-  const masked = sql.replace(/--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, match => " ".repeat(match.length));
+  const commentOnly = sql.replace(/--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, match => " ".repeat(match.length));
+  const codeOnly = sql.replace(/--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:''|[^'])*(?:'|$)|"(?:[^"]|"")*(?:"|$)/g, match => " ".repeat(match.length));
   const candidates = token.includes(".") ? [token, token.split(".").pop()] : [token];
-  for (const word of candidates) {
-    if (!word) continue;
-    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const pattern = /^[a-zA-Z_0-9]+$/.test(word) ? new RegExp("\\b" + escaped + "\\b", "i") : new RegExp(escaped, "i");
-    const hit = pattern.exec(masked);
-    if (hit) return { token: word, start: hit.index, end: hit.index + hit[0].length };
+  for (const haystack of [codeOnly, commentOnly]) {
+    for (const word of candidates) {
+      if (!word) continue;
+      const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const pattern = /^[a-zA-Z_0-9]+$/.test(word) ? new RegExp("\\b" + escaped + "\\b", "i") : new RegExp(escaped, "i");
+      const hit = pattern.exec(haystack);
+      if (hit) return { token: word, start: hit.index, end: hit.index + hit[0].length };
+    }
   }
   return null;
 }
@@ -812,9 +817,10 @@ function renderResult(data, request) {
   showResultTable(activeResult, alternateSource ? "第二组查询结果" : "查询结果", lesson.mode === "plan", diff);
   showPlan(data.alternatePlan || data.plan);
   if (!request.check || isPlayground()) {
-    const prefix = request.cursorStmt
+    const notice = request.notice ? request.notice + " " : "";
+    const prefix = notice + (request.cursorStmt
       ? "已运行第 " + request.cursorStmt.index + "/" + request.cursorStmt.total + " 条语句："
-      : request.partial ? "已运行选中 SQL：" : "";
+      : request.partial ? "已运行选中 SQL：" : "");
     if (data.note) {
       setStatus(prefix + data.note);
       pushHistory(request.lessonId, request.fullSql ?? request.sql, "ok", data.note.slice(0, 34));
@@ -926,7 +932,7 @@ function ensureWorker() {
   }
   if (!standbyWorker) standbyWorker = createWorker(true);
 }
-function runQuery(check, example = false, cursorOnly = false) {
+function runQuery(check, example = false, cursorOnly = false, notice = "") {
   if (pending) return;
   if (editorApi && editorApi.closeAutocomplete) editorApi.closeAutocomplete();
   if (example) {
@@ -979,6 +985,7 @@ function runQuery(check, example = false, cursorOnly = false) {
     partial,
     partialOffset,
     cursorStmt,
+    notice,
     fullSql,
     customTables: customTablePayload()
   };
@@ -1092,7 +1099,7 @@ function updateThemeLabel() {
   get("theme").setAttribute("aria-label", label);
   get("theme").title = label;
   const meta = get("theme-color");
-  if (meta) meta.content = dark ? "#161618" : "#ffffff";
+  if (meta) meta.content = dark ? "#111317" : "#ffffff";
 }
 updateThemeLabel();
 function toggleTheme() {
@@ -1101,12 +1108,31 @@ function toggleTheme() {
   save("theme", dark ? "dark" : "light");
   updateThemeLabel();
 }
+function bindTablistKeys(container) {
+  if (!container) return;
+  container.addEventListener("keydown", event => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    const tabs = Array.from(container.querySelectorAll('[role="tab"]:not([hidden])'));
+    const idx = tabs.indexOf(event.target.closest('[role="tab"]'));
+    if (idx < 0 || tabs.length < 2) return;
+    event.preventDefault();
+    const nextIdx = event.key === "Home"
+      ? 0
+      : event.key === "End"
+        ? tabs.length - 1
+        : (idx + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+    tabs[nextIdx].focus();
+    tabs[nextIdx].click();
+  });
+}
 get("run-shortcut").textContent = isMac ? "⌘↵" : "Ctrl↵";
 get("check-shortcut").textContent = isMac ? "⇧⌘↵" : "Ctrl⇧↵";
 get("tab-result").addEventListener("click", () => setResultTab("result"));
 get("tab-target").addEventListener("click", () => setResultTab("target"));
 get("tab-example").addEventListener("click", () => setResultTab("example"));
 get("tab-history").addEventListener("click", () => setResultTab("history"));
+bindTablistKeys(get("results")?.querySelector(".segmented"));
+bindTablistKeys(get("source-tabs"));
 get("clear-history").addEventListener("click", () => {
   removeSaved("history." + lesson.id);
   renderHistoryPane();
@@ -1194,6 +1220,7 @@ function handleResetProgress() {
     localStorage.removeItem(storagePrefix + "lesson");
   } catch {}
   customTables.clear();
+  get("storage-status").textContent = "";
   renderPlaygroundSchemas();
   if (location.hash === "#" + lessons[0].id) selectLesson(lessons[0], true);
   else location.hash = lessons[0].id;
@@ -1306,10 +1333,12 @@ setRailCollapsed(read("rail") === "collapsed", false);
 get("rail-toggle").addEventListener("click", () => {
   setRailCollapsed(document.documentElement.dataset.rail !== "collapsed");
 });
+let focusTransitionHandler = null;
 function setFocusMode(on) {
   const ed = get("editor");
   const { selectionStart, selectionEnd, selectionDirection, scrollTop, scrollLeft } = ed;
   document.body.classList.toggle("is-focused", on);
+  if (typeof syncResizer === "function") syncResizer();
   const focusBtn = get("focus");
   focusBtn.setAttribute("aria-pressed", String(on));
   const label = on ? "退出专注" : "专注";
@@ -1346,19 +1375,24 @@ function setFocusMode(on) {
   requestAnimationFrame(ensureCaretVisible);
   const codePage = ed.closest(".code-page");
   if (codePage) {
-    const onEnd = event => {
+    if (focusTransitionHandler) {
+      codePage.removeEventListener("transitionend", focusTransitionHandler);
+      focusTransitionHandler = null;
+    }
+    focusTransitionHandler = event => {
       if (event.target !== codePage || event.propertyName !== "height") return;
-      codePage.removeEventListener("transitionend", onEnd);
+      codePage.removeEventListener("transitionend", focusTransitionHandler);
+      focusTransitionHandler = null;
       ensureCaretVisible();
     };
-    codePage.addEventListener("transitionend", onEnd);
+    codePage.addEventListener("transitionend", focusTransitionHandler);
   }
 }
 get("focus").addEventListener("click", () => setFocusMode(!document.body.classList.contains("is-focused")));
 function initEditorResizer() {
   const resizer = get("editor-resizer");
   const codePage = get("editor").closest(".code-page");
-  if (!resizer || !codePage) return;
+  if (!resizer || !codePage) return () => {};
   const minHeight = 120;
   const maxHeight = () => {
     const pane = get("practice-pane");
@@ -1380,6 +1414,13 @@ function initEditorResizer() {
     document.documentElement.style.setProperty("--" + key, clamped + "px");
     if (key === activeKey()) syncAria(clamped);
     if (persist) save(key, String(clamped));
+  };
+  const syncAll = () => {
+    for (const key of ["editor-height", "focus-editor-height"]) {
+      const current = parseFloat(document.documentElement.style.getPropertyValue("--" + key));
+      if (Number.isFinite(current)) applyHeight(key, current, false);
+    }
+    syncAria(codePage.getBoundingClientRect().height);
   };
   const resetActiveHeight = () => {
     const key = activeKey();
@@ -1438,15 +1479,10 @@ function initEditorResizer() {
       resetActiveHeight();
     }
   });
-  window.addEventListener("resize", () => {
-    for (const key of ["editor-height", "focus-editor-height"]) {
-      const current = parseFloat(document.documentElement.style.getPropertyValue("--" + key));
-      if (Number.isFinite(current)) applyHeight(key, current, false);
-    }
-    syncAria(codePage.getBoundingClientRect().height);
-  });
+  window.addEventListener("resize", syncAll);
+  return syncAll;
 }
-initEditorResizer();
+const syncResizer = initEditorResizer();
 document.addEventListener("keydown", event => {
   if (event.isComposing) return;
   if (event.key === "Escape") {
@@ -1511,22 +1547,33 @@ document.addEventListener("visibilitychange", () => {
 });
 async function importCsvFile(file) {
   if (!file || typeof SqlPracticeKit === "undefined" || typeof SqlPracticeKit.parseCsvToTable !== "function") return;
+  if (file.size > 10 * 1024 * 1024) {
+    setStatus("文件超过 10 MB 限制，请先截取部分数据后再导入。", "error");
+    return;
+  }
   try {
     const text = await file.text();
-    if (!isPlayground()) selectLesson(playgroundMode, false);
+    if (/\x00/.test(text)) {
+      setStatus("检测到非文本内容，请导入 UTF-8 编码的 CSV 或 TSV 文件。", "error");
+      return;
+    }
+    if (!isPlayground()) {
+      history.replaceState(null, "", "#playground");
+      selectLesson(playgroundMode, false);
+    }
     const tbl = SqlPracticeKit.parseCsvToTable(text, file.name, Object.keys(allTables()));
     customTables.set(tbl.name, tbl);
     renderPlaygroundSchemas();
+    updateModeUI(lesson);
     updateSourceOptions();
     sourceData(tbl.name, alternateSource);
     const ed = get("editor");
     ed.value = "SELECT * FROM " + tbl.name + " LIMIT 20;";
     ed.dispatchEvent(new Event("input", { bubbles: true }));
+    flushDraft();
     if (editorApi) editorApi.refresh();
-    runQuery(false);
-    if (tbl.truncated) {
-      setStatus("已导入表 " + tbl.name + "（超过 5000 行，已截取前 5000 行）。");
-    }
+    const truncNote = tbl.truncated ? "已导入表 " + tbl.name + "（超过 5000 行，已截取前 5000 行）。" : "";
+    runQuery(false, false, false, truncNote);
   } catch (err) {
     setStatus(err.message || "CSV 解析失败，请检查文件格式。", "error");
   }

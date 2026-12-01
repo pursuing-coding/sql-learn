@@ -595,10 +595,102 @@ test("scroll architecture prevents nested vertical scrollbars and underline regr
   const editorCss = readFileSync(join(dir, "sql-editor.css"), "utf8");
   assert.equal(/underline/i.test(courseCss + "\n" + editorCss), false);
   assert.match(courseCss, /@media\s*\(min-width:\s*761px\)[\s\S]*?\.training-app\s*\{[^}]*height:\s*100dvh;[^}]*overflow:\s*hidden;/);
+  assert.match(courseCss, /\.lesson-layout\s*\{[\s\S]*@media\s*\(min-width:\s*761px\)[\s\S]*?\.lesson-layout\s*\{[^}]*flex:\s*1\s+1\s+0;[^}]*height:\s*auto;/);
   assert.match(courseCss, /\.practice-pane\s*\{[^}]*overflow:\s*hidden;/);
   assert.match(courseCss, /\.output-panel\s*\{[^}]*flex:\s*1\s+1\s+0;/);
   assert.match(courseCss, /\.result-body\s*\{[^}]*overflow-y:\s*auto;[^}]*overscroll-behavior:\s*contain;/);
   assert.match(courseCss, /\.table-scroll\s*\{[^}]*overflow-y:\s*hidden;/);
   assert.match(courseCss, /\.editor-panel\s*\{[^}]*max-height:\s*calc\(100%\s*-\s*170px\);/);
   assert.doesNotMatch(courseCss, /\.history-item pre\s*\{[^}]*overflow-y:\s*auto;/);
+  assert.match(courseCss, /\.result-summary:has\(#status\.error:not\(\[hidden\]\)\)/);
+  assert.match(courseCss, /\.result-summary:has\(#status\.good:not\(\[hidden\]\)\)/);
+
+  const html = readFileSync(join(dir, "index.html"), "utf8");
+  const courseJs = readFileSync(join(dir, "course.js"), "utf8");
+  assert.match(html, /#111317/);
+  assert.match(courseJs, /#111317/);
+});
+
+test("formatSql preserves Chinese identifiers, quoted names, % modulo, is idempotent, and keeps all 32 lessons passing", () => {
+  const edScope = vm.createContext({});
+  vm.runInContext(readFileSync(join(dir, "sql-editor.js"), "utf8"), edScope, { filename: "sql-editor.js" });
+  const ed = vm.runInContext("({formatSql, extractSqlContext, getSqlCompletions, diagnoseSqlError, extractStatementAtCursor})", edScope);
+
+  // Modulo & Chinese identifiers + quoted names + dot completion
+  const sample = "select a.编号, a.姓名, id % 2 as mod2, `字段名` from students a where a.成绩 >= 80;";
+  const fmt = ed.formatSql(sample);
+  assert.match(fmt, /a\.编号/);
+  assert.match(fmt, /a\.姓名/);
+  assert.match(fmt, /id % 2 AS mod2/);
+  assert.match(fmt, /`字段名`/);
+  assert.match(fmt, /WHERE a\.成绩 >= 80;/);
+  assert.equal(ed.formatSql(fmt), fmt);
+
+  // Exhaustive stress test across ALL 32 lesson solutions, starters & examples
+  for (const lesson of course.lessons) {
+    const fSol = ed.formatSql(lesson.solution);
+    assert.equal(ed.formatSql(fSol), fSol, lesson.id + " solution formatSql must be idempotent");
+    const check = course.evaluate({ sql: fSol, lessonId: lesson.id, check: true });
+    assert.equal(check.passed, true, lesson.id + " formatted solution must pass grading: " + (check.feedback || check.error));
+
+    for (const field of ["starter", "example"]) {
+      const fVal = ed.formatSql(lesson[field]);
+      assert.equal(ed.formatSql(fVal), fVal, lesson.id + " " + field + " formatSql must be idempotent");
+      if (!lesson.mode && !/^--/.test(fVal.trim())) {
+        const res = course.evaluate({ sql: fVal, lessonId: lesson.id, check: false });
+        assert.equal(Boolean(res.error), false, lesson.id + " formatted " + field + " errored: " + res.error);
+      }
+    }
+  }
+});
+
+test("CSV import guards SQLite reserved keywords for table and column names and executes cleanly", () => {
+  const scope = vm.createContext({
+    Blob: class { constructor(parts) { this.parts = parts; } },
+    URL: { createObjectURL: () => "", revokeObjectURL() {} },
+    TextEncoder,
+    document: { createElement: () => ({ click() {}, remove() {} }), body: { append() {} } }
+  });
+  vm.runInContext(readFileSync(join(dir, "sql-kit.js"), "utf8"), scope, { filename: "sql-kit.js" });
+  const kit = vm.runInContext("SqlPracticeKit", scope);
+
+  const tbl = kit.parseCsvToTable("select,group,where,limit,values\n1,a,b,10,99\n2,c,d,20,88\n", "order.csv", Object.keys(course.tables));
+  assert.equal(tbl.name, "order_tbl");
+  assert.deepEqual(Array.from(tbl.columns), ["select_col", "group_col", "where_col", "limit_col", "values_col"]);
+
+  const res = course.evaluate({
+    lessonId: "__playground",
+    sql: "SELECT select_col, group_col, values_col FROM order_tbl WHERE limit_col > 10;",
+    check: false,
+    customTables: [tbl]
+  });
+  assert.equal(res.result.rows.length, 1);
+  assert.deepEqual(res.result.rows[0], [2, "c", 88]);
+});
+
+test("diagnoseSqlError masks comments/strings before full-width check and extractStatementAtCursor handles leading gaps", () => {
+  const edScope = vm.createContext({});
+  vm.runInContext(readFileSync(join(dir, "sql-editor.js"), "utf8"), edScope, { filename: "sql-editor.js" });
+  const ed = vm.runInContext("({diagnoseSqlError, extractStatementAtCursor})", edScope);
+
+  // Comment containing Chinese punctuation must NOT trigger false full-width error
+  const tip = ed.diagnoseSqlError('near "SELEC": syntax error', "-- 请在这里写，分号；别漏\nSELEC * FROM students;");
+  assert.doesNotMatch(tip, /全角符号/);
+  assert.match(ed.diagnoseSqlError("table x has 2 columns but 3 values were supplied", ""), /2.*3|3.*2/);
+  assert.match(ed.diagnoseSqlError("wrong number of arguments to function ROUND()", ""), /ROUND/);
+
+  // Cursor on blank line before stmt 2 selects stmt 2
+  const multi = "SELECT 1;\n\nSELECT 2;";
+  const gapPos = multi.indexOf("\n\n") + 2;
+  const hit = ed.extractStatementAtCursor(multi, gapPos);
+  assert.equal(hit.index, 2);
+  assert.equal(hit.text, "SELECT 2");
+
+  // Playground "查看计划" handles explicit EXPLAIN QUERY PLAN prefix cleanly
+  const pgExplain = course.evaluate({
+    lessonId: "__playground",
+    sql: "EXPLAIN QUERY PLAN SELECT * FROM students WHERE id = 1;",
+    check: true
+  });
+  assert.ok(pgExplain.plan && pgExplain.plan.rows.length > 0);
 });
